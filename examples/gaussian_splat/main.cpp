@@ -581,7 +581,7 @@ int main(int argc, char** argv)
         auto fs = shaders.Resolve("present", vrf::ShaderStage::Fragment, {});
         if (!vs || !fs)
         {
-            std::fprintf(stderr, "[gaussian-splat] tonemap shader resolve failed\n");
+            std::fprintf(stderr, "[gaussian-splat] present shader resolve failed\n");
             return 1;
         }
         const Set                  tset {0,
@@ -609,7 +609,7 @@ int main(int argc, char** argv)
                             .Build(device);
         if (!layout || !pipeline)
         {
-            std::fprintf(stderr, "[gaussian-splat] tonemap pipeline failed\n");
+            std::fprintf(stderr, "[gaussian-splat] present pipeline failed\n");
             return 1;
         }
         auto info       = std::make_shared<vrf::fg::PipelineLayoutInfo>();
@@ -937,7 +937,7 @@ int main(int argc, char** argv)
 
         if (!offline)
             graph.addCallbackPass(
-                "Tonemap",
+                "Present",
                 [&](FrameGraph::Builder& builder, auto&) {
                     builder.read(
                         blackboard.get<SplatData>().color,
