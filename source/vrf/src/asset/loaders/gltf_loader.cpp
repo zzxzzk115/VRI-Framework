@@ -130,18 +130,59 @@ namespace vrf
             return texture;
         }
 
-        // Read a vertex-attribute accessor into a flat float array; returns the component
-        // count per element (2/3/4). Handles float and normalized integer component types and
-        // interleaved byte strides. Sparse accessors are not supported (returns 0).
-        int ReadAccessorFloats(const tinygltf::Model& model, int accessorIndex, std::vector<float>& out)
+        // Decode one accessor component to float. Normalized integers map to [0, 1] or [-1, 1].
+        float DecodeComponent(const unsigned char* comp, int compType, bool normalized)
+        {
+            float value = 0.0f;
+            switch (compType)
+            {
+                case TINYGLTF_COMPONENT_TYPE_FLOAT:
+                    std::memcpy(&value, comp, sizeof(float));
+                    break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
+                    value = normalized ? (*comp) / 255.0f : static_cast<float>(*comp);
+                    break;
+                case TINYGLTF_COMPONENT_TYPE_BYTE: {
+                    const int8_t v = static_cast<int8_t>(*comp);
+                    value          = normalized ? v / 127.0f : static_cast<float>(v);
+                    break;
+                }
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT: {
+                    uint16_t v = 0;
+                    std::memcpy(&v, comp, sizeof(v));
+                    value = normalized ? v / 65535.0f : static_cast<float>(v);
+                    break;
+                }
+                case TINYGLTF_COMPONENT_TYPE_SHORT: {
+                    int16_t v = 0;
+                    std::memcpy(&v, comp, sizeof(v));
+                    value = normalized ? v / 32767.0f : static_cast<float>(v);
+                    break;
+                }
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT: {
+                    uint32_t v = 0;
+                    std::memcpy(&v, comp, sizeof(v));
+                    value = static_cast<float>(v);
+                    break;
+                }
+                default:
+                    break;
+            }
+            return value;
+        }
+
+        // Read the dense data of a vertex-attribute accessor into a flat float array; returns the
+        // component count per element (2/3/4). Handles float and normalized integer component
+        // types and interleaved byte strides. Sparse substitution is applied by the caller.
+        int ReadAccessorDense(const tinygltf::Model& model, int accessorIndex, std::vector<float>& out)
         {
             out.clear();
             if (accessorIndex < 0 || accessorIndex >= static_cast<int>(model.accessors.size()))
                 return 0;
             const tinygltf::Accessor& accessor = model.accessors[accessorIndex];
             const int                 comps    = tinygltf::GetNumComponentsInType(static_cast<uint32_t>(accessor.type));
-            // An accessor without a bufferView (or a sparse one, which is not applied) is valid
-            // glTF and reads as zeros; indexing bufferViews[-1] would be out of bounds.
+            // An accessor without a bufferView is valid glTF and reads as zeros; indexing
+            // bufferViews[-1] would be out of bounds.
             if (accessor.bufferView < 0 || accessor.bufferView >= static_cast<int>(model.bufferViews.size()))
             {
                 out.assign(accessor.count * static_cast<size_t>(comps), 0.0f);
@@ -178,42 +219,71 @@ namespace vrf
                 for (int c = 0; c < comps; ++c)
                 {
                     const unsigned char* comp  = element + static_cast<size_t>(c) * compSize;
-                    float                value = 0.0f;
-                    switch (compType)
-                    {
-                        case TINYGLTF_COMPONENT_TYPE_FLOAT:
-                            std::memcpy(&value, comp, sizeof(float));
-                            break;
-                        case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
-                            value = accessor.normalized ? (*comp) / 255.0f : static_cast<float>(*comp);
-                            break;
-                        case TINYGLTF_COMPONENT_TYPE_BYTE: {
-                            const int8_t v = static_cast<int8_t>(*comp);
-                            value          = accessor.normalized ? v / 127.0f : static_cast<float>(v);
-                            break;
-                        }
-                        case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT: {
-                            uint16_t v = 0;
-                            std::memcpy(&v, comp, sizeof(v));
-                            value = accessor.normalized ? v / 65535.0f : static_cast<float>(v);
-                            break;
-                        }
-                        case TINYGLTF_COMPONENT_TYPE_SHORT: {
-                            int16_t v = 0;
-                            std::memcpy(&v, comp, sizeof(v));
-                            value = accessor.normalized ? v / 32767.0f : static_cast<float>(v);
-                            break;
-                        }
-                        case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT: {
-                            uint32_t v = 0;
-                            std::memcpy(&v, comp, sizeof(v));
-                            value = static_cast<float>(v);
-                            break;
-                        }
-                        default:
-                            break;
-                    }
+                    const float          value = DecodeComponent(comp, compType, accessor.normalized);
                     out[i * static_cast<size_t>(comps) + static_cast<size_t>(c)] = value;
+                }
+            }
+            return comps;
+        }
+
+        // Byte range [offset, offset + size) of a buffer view, or nullptr if it is out of bounds.
+        const unsigned char* ViewBytes(const tinygltf::Model& model, int viewIndex, size_t offset, size_t size)
+        {
+            if (viewIndex < 0 || viewIndex >= static_cast<int>(model.bufferViews.size()))
+                return nullptr;
+            const tinygltf::BufferView& view = model.bufferViews[viewIndex];
+            if (view.buffer < 0 || view.buffer >= static_cast<int>(model.buffers.size()))
+                return nullptr;
+            const tinygltf::Buffer& buffer = model.buffers[view.buffer];
+            const size_t            begin  = view.byteOffset + offset;
+            if (begin > buffer.data.size() || size > buffer.data.size() - begin)
+                return nullptr;
+            return buffer.data.data() + begin;
+        }
+
+        // Read a vertex-attribute accessor into a flat float array; returns the component count
+        // per element (2/3/4). For a sparse accessor the listed elements replace the dense data
+        // (or zeros when the accessor has no bufferView). Sparse data is tightly packed.
+        int ReadAccessorFloats(const tinygltf::Model& model, int accessorIndex, std::vector<float>& out)
+        {
+            const int comps = ReadAccessorDense(model, accessorIndex, out);
+            if (comps <= 0)
+                return comps;
+            const tinygltf::Accessor& accessor = model.accessors[accessorIndex];
+            if (!accessor.sparse.isSparse || accessor.sparse.count <= 0)
+                return comps;
+
+            const size_t count     = static_cast<size_t>(accessor.sparse.count);
+            const int    indexType = accessor.sparse.indices.componentType;
+            const size_t indexSize =
+                static_cast<size_t>(tinygltf::GetComponentSizeInBytes(static_cast<uint32_t>(indexType)));
+            const int    compType = accessor.componentType;
+            const size_t compSize =
+                static_cast<size_t>(tinygltf::GetComponentSizeInBytes(static_cast<uint32_t>(compType)));
+            const size_t elementSize = static_cast<size_t>(comps) * compSize;
+
+            const unsigned char* indices = ViewBytes(model,
+                                                     accessor.sparse.indices.bufferView,
+                                                     static_cast<size_t>(accessor.sparse.indices.byteOffset),
+                                                     count * indexSize);
+            const unsigned char* values  = ViewBytes(model,
+                                                     accessor.sparse.values.bufferView,
+                                                     static_cast<size_t>(accessor.sparse.values.byteOffset),
+                                                     count * elementSize);
+            if (indices == nullptr || values == nullptr || indexSize == 0 || indexSize > 4)
+                return comps;
+
+            for (size_t i = 0; i < count; ++i)
+            {
+                uint32_t element = 0;
+                std::memcpy(&element, indices + i * indexSize, indexSize); // little-endian, as glTF
+                if (element >= accessor.count)
+                    continue;
+                for (int c = 0; c < comps; ++c)
+                {
+                    const unsigned char* comp = values + i * elementSize + static_cast<size_t>(c) * compSize;
+                    out[element * static_cast<size_t>(comps) + static_cast<size_t>(c)] =
+                        DecodeComponent(comp, compType, accessor.normalized);
                 }
             }
             return comps;

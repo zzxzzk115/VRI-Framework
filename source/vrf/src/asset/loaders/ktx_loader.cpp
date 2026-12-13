@@ -167,7 +167,22 @@ namespace vrf
             return MakeError(std::string("LoadKtx2: ") + ktxErrorString(r));
 
         // Transcode Basis-Universal payloads to plain RGBA8 so that the result can be uploaded.
-        if (ktxTexture2_NeedsTranscoding(ktx))
+        // A file that needs no transcoding keeps its stored format; only the two RGBA8 formats
+        // are accepted (VK_FORMAT_R8G8B8A8_UNORM = 37, VK_FORMAT_R8G8B8A8_SRGB = 43).
+        VriFormat format = VriFormat_RGBA8_UNORM;
+        if (!ktxTexture2_NeedsTranscoding(ktx))
+        {
+            if (ktx->vkFormat == 43)
+                format = VriFormat_RGBA8_SRGB;
+            else if (ktx->vkFormat != 37)
+            {
+                const std::string message =
+                    "LoadKtx2: unsupported format (VkFormat " + std::to_string(ktx->vkFormat) + ")";
+                ktxTexture_Destroy(ktxTexture(ktx));
+                return MakeError(message);
+            }
+        }
+        else
         {
             const ktx_error_code_e t = ktxTexture2_TranscodeBasis(ktx, KTX_TTF_RGBA32, 0);
             if (t != KTX_SUCCESS)
@@ -190,7 +205,7 @@ namespace vrf
         out.mipLevels   = mips;
         out.arrayLayers = layers * faces;
         out.isCubemap   = ktx->isCubemap != 0;
-        out.format      = VriFormat_RGBA8_UNORM; // RGBA32 transcode output, or already RGBA8
+        out.format      = format;
         out.compressed  = false;
         out.fileFormat  = TextureFileFormat::KTX2;
 

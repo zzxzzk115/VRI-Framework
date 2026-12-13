@@ -1,6 +1,8 @@
 #include "vrf/asset/loaders/obj_loader.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 
@@ -11,16 +13,27 @@ namespace vrf
 {
     namespace
     {
-        // Pack a (position, normal, texcoord) index triple into a deduplication key. Indices are
-        // offset by +1 so that -1 (absent) maps to 0. Each index is stored in 21 bits, which
-        // covers about 2M distinct values per attribute.
-        uint64_t VertexKey(const tinyobj::index_t& index)
+        // Deduplication key: the (position, normal, texcoord) index triple of a face corner.
+        struct VertexKey
         {
-            const uint64_t v = static_cast<uint64_t>(index.vertex_index + 1) & 0x1FFFFF;
-            const uint64_t n = static_cast<uint64_t>(index.normal_index + 1) & 0x1FFFFF;
-            const uint64_t t = static_cast<uint64_t>(index.texcoord_index + 1) & 0x1FFFFF;
-            return (v << 42) | (n << 21) | t;
-        }
+            int position;
+            int normal;
+            int texcoord;
+
+            bool operator==(const VertexKey&) const = default;
+        };
+
+        struct VertexKeyHash
+        {
+            size_t operator()(const VertexKey& key) const noexcept
+            {
+                // Boost-style hash combination of the three indices.
+                size_t seed = std::hash<int> {}(key.position);
+                seed ^= std::hash<int> {}(key.normal) + 0x9e3779b97f4a7c15ull + (seed << 6) + (seed >> 2);
+                seed ^= std::hash<int> {}(key.texcoord) + 0x9e3779b97f4a7c15ull + (seed << 6) + (seed >> 2);
+                return seed;
+            }
+        };
     } // namespace
 
     Expected<void> LoadObj(std::string_view path, Mesh& out, const ObjImportOptions& options)
@@ -49,7 +62,7 @@ namespace vrf
         if (hasColors)
             out.attributes |= VertexAttribute::Color;
 
-        std::unordered_map<uint64_t, uint32_t> uniqueVertices;
+        std::unordered_map<VertexKey, uint32_t, VertexKeyHash> uniqueVertices;
 
         for (const tinyobj::shape_t& shape : shapes)
         {
@@ -62,8 +75,8 @@ namespace vrf
 
             for (const tinyobj::index_t& idx : shape.mesh.indices)
             {
-                const uint64_t key = VertexKey(idx);
-                auto           it  = uniqueVertices.find(key);
+                const VertexKey key {idx.vertex_index, idx.normal_index, idx.texcoord_index};
+                auto            it = uniqueVertices.find(key);
                 if (it == uniqueVertices.end())
                 {
                     const uint32_t newIndex = static_cast<uint32_t>(out.positions.size());
