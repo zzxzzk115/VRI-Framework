@@ -267,9 +267,9 @@ namespace vrf
                                                      static_cast<size_t>(accessor.sparse.indices.byteOffset),
                                                      count * indexSize);
             const unsigned char* values  = ViewBytes(model,
-                                                     accessor.sparse.values.bufferView,
-                                                     static_cast<size_t>(accessor.sparse.values.byteOffset),
-                                                     count * elementSize);
+                                                    accessor.sparse.values.bufferView,
+                                                    static_cast<size_t>(accessor.sparse.values.byteOffset),
+                                                    count * elementSize);
             if (indices == nullptr || values == nullptr || indexSize == 0 || indexSize > 4)
                 return comps;
 

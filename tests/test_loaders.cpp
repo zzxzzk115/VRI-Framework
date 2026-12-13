@@ -18,6 +18,10 @@
 #include <vrf/gpu/render_device.hpp>
 #include <vrf/gpu/upload.hpp>
 
+#if defined(VRF_TEST_KTX2)
+#include <ktx.h>
+#endif
+
 // Texture loaders are exercised against small generated asset files committed under
 // tests/assets/, so CI needs no external files. Gaussian splat inputs are synthesized in
 // code. GPU tests skip when no device is available.
@@ -218,3 +222,58 @@ TEST_CASE("real DDS/KTX (via VRF_TEST_KTXDDS)")
     CHECK(texture.format != VriFormat_Unknown);
     CHECK_FALSE(texture.Empty());
 }
+
+#if defined(VRF_TEST_KTX2)
+namespace
+{
+    // Write a 2x2 single-level KTX2 file of the given VkFormat with zeroed pixel data.
+    std::filesystem::path WriteKtx2(const char* name, uint32_t vkFormat, size_t bytes)
+    {
+        ktxTextureCreateInfo info {};
+        info.vkFormat        = vkFormat;
+        info.baseWidth       = 2;
+        info.baseHeight      = 2;
+        info.baseDepth       = 1;
+        info.numDimensions   = 2;
+        info.numLevels       = 1;
+        info.numLayers       = 1;
+        info.numFaces        = 1;
+        info.isArray         = KTX_FALSE;
+        info.generateMipmaps = KTX_FALSE;
+
+        ktxTexture2* texture = nullptr;
+        REQUIRE(ktxTexture2_Create(&info, KTX_TEXTURE_CREATE_ALLOC_STORAGE, &texture) == KTX_SUCCESS);
+        const std::vector<ktx_uint8_t> pixels(bytes, 0);
+        REQUIRE(ktxTexture_SetImageFromMemory(ktxTexture(texture), 0, 0, 0, pixels.data(), pixels.size()) ==
+                KTX_SUCCESS);
+        const std::filesystem::path path = std::filesystem::temp_directory_path() / name;
+        REQUIRE(ktxTexture_WriteToNamedFile(ktxTexture(texture), path.string().c_str()) == KTX_SUCCESS);
+        ktxTexture_Destroy(ktxTexture(texture));
+        return path;
+    }
+} // namespace
+
+// An untranscoded KTX2 file keeps its stored format: the two RGBA8 formats load with the
+// matching VriFormat, any other format is an error.
+TEST_CASE("KTX2 loader reports the stored format (synthetic)")
+{
+    const auto unormPath = WriteKtx2("vrf_test_unorm.ktx2", 37, 16); // VK_FORMAT_R8G8B8A8_UNORM
+    const auto srgbPath  = WriteKtx2("vrf_test_srgb.ktx2", 43, 16);  // VK_FORMAT_R8G8B8A8_SRGB
+    const auto r8Path    = WriteKtx2("vrf_test_r8.ktx2", 9, 4);      // VK_FORMAT_R8_UNORM
+
+    vrf::Texture texture;
+    REQUIRE(vrf::LoadKtx2(unormPath.string(), texture).has_value());
+    CHECK(texture.format == VriFormat_RGBA8_UNORM);
+    CHECK(texture.width == 2);
+    CHECK_FALSE(texture.Empty());
+
+    REQUIRE(vrf::LoadKtx2(srgbPath.string(), texture).has_value());
+    CHECK(texture.format == VriFormat_RGBA8_SRGB);
+
+    CHECK_FALSE(vrf::LoadKtx2(r8Path.string(), texture).has_value());
+
+    std::filesystem::remove(unormPath);
+    std::filesystem::remove(srgbPath);
+    std::filesystem::remove(r8Path);
+}
+#endif

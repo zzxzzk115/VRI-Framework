@@ -16,6 +16,10 @@ target("vrf-tests")
     if has_config("vrf_loader_fbx") then
         add_defines("VRF_TEST_FBX")
     end
+    if has_config("vrf_loader_ktx2") then
+        add_defines("VRF_TEST_KTX2")
+        add_packages("ktx")
+    end
 
     -- Point the tests at the committed fixture assets (tests/assets/*). Forward slashes keep
     -- the path a valid C string literal on Windows.
