@@ -44,6 +44,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # setup-vulkan-sdk unpacks its build tools with unzip, which the Windows image lacks.
+      - name: Install unzip (Windows)
+        if: runner.os == 'Windows'
+        run: choco install unzip -y --no-progress
+
       - name: Install Vulkan SDK
         uses: humbletim/setup-vulkan-sdk@v1.2.1
         with:
