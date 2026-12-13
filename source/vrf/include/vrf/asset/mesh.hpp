@@ -52,12 +52,12 @@ namespace vrf
         [[nodiscard]] uint32_t VertexCount() const noexcept { return static_cast<uint32_t>(positions.size()); }
         [[nodiscard]] uint32_t IndexCount() const noexcept { return static_cast<uint32_t>(indices.size()); }
 
-        // Recompute boundsMin/Max from positions (no-op if there are none).
+        // Recompute boundsMin/Max from positions. Does nothing if there are none.
         void ComputeBounds();
     };
 
-    // Per-vertex tangents (xyz + handedness in w) from positions/uvs/normals, Lengyel's method.
-    // UploadMesh calls this when a mesh has normals + uvs but no TANGENT; the bake cache calls it
-    // once offline so the cached mesh arrives with tangents already populated.
+    // Per-vertex tangents (xyz, handedness in w) from positions, UVs and normals by Lengyel's
+    // method. UploadMesh calls this when a mesh has normals and UVs but no TANGENT; the bake
+    // cache calls it once so that the cached mesh already carries tangents.
     [[nodiscard]] std::vector<Tangent> GenerateTangents(const Mesh& mesh);
 } // namespace vrf

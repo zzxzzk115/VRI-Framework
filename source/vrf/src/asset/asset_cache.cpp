@@ -23,8 +23,8 @@ namespace vrf
     {
         constexpr char     kMagic[8]      = {'V', 'R', 'F', 'B', 'A', 'K', 'E', '\0'};
         constexpr uint32_t kFormatVersion = 1;
-        // Bump when a loader changes what it produces from unchanged source bytes (transform
-        // baking, attribute union, mip filter, ...). Existing caches then miss and re-bake
+        // Incremented when a loader changes what it produces from unchanged source bytes (transform
+        // baking, attribute union, mip filter). Existing caches then miss and are baked again
         // instead of feeding stale geometry into a changed pipeline.
         constexpr uint32_t kLoaderVersion  = 2;
         constexpr uint64_t kFnvOffsetBasis = 1469598103934665603ull;
@@ -42,13 +42,13 @@ namespace vrf
 
         void HashString(uint64_t& h, std::string_view s) { HashBytes(h, s.data(), s.size()); }
 
-        // Identity of everything the load depends on, without re-parsing any of it: the model
-        // file plus every sibling file it could reference (glTF pulls .bin and images by
-        // relative URI). Only names, sizes and write times are read, so this stays a stat walk
-        // even for Sponza's texture folder.
+        // Identity of everything the load depends on, without parsing any of it: the model file
+        // plus every sibling file it could reference (glTF pulls .bin and images by relative URI).
+        // Only names, sizes and write times are read, so this remains a directory stat walk even
+        // for a large texture folder.
         //
-        // Excludes the cache's own files - it lives next to the source, so counting it (or the
-        // .tmp it is staged through, which exists only during the bake) would make every bake
+        // The cache's own files are excluded. The cache is stored next to the source, so counting
+        // it, or the .tmp file it is staged through during the bake, would make every bake
         // invalidate itself.
         uint64_t SourceStamp(std::string_view sourcePath)
         {
@@ -62,7 +62,7 @@ namespace vrf
             const fs::path  root   = source.parent_path();
             if (root.empty() || !fs::is_directory(root, ec))
             {
-                // No directory to walk (or it vanished): fall back to the file's own stamp.
+                // No directory to walk, or it no longer exists: fall back to the file's own stamp.
                 const auto size = fs::file_size(source, ec);
                 if (!ec)
                     HashBytes(h, &size, sizeof(size));
@@ -98,11 +98,10 @@ namespace vrf
                 if (fileEc)
                     entry = p.filename().generic_string();
                 entry += '|';
-                // Both casts are load-bearing, not tidying targets: libc++'s
-                // file_clock uses a __int128 duration rep, for which std::to_string is
-                // ambiguous (it has no __int128 overload and several viable
-                // conversions). File sizes and nanosecond timestamps fit in 64 bits
-                // with room to spare, so narrowing here is safe.
+                // Both casts are required: libc++'s file_clock uses a __int128 duration
+                // rep, for which std::to_string is ambiguous (it has no __int128 overload
+                // and several viable conversions). File sizes and nanosecond timestamps
+                // fit in 64 bits, so the narrowing is safe.
                 entry += std::to_string(static_cast<unsigned long long>(size));
                 entry += '|';
                 entry += std::to_string(static_cast<long long>(time.time_since_epoch().count()));
@@ -127,8 +126,8 @@ namespace vrf
         static_assert(sizeof(Header) == 32, "Header is the on-disk layout; keep it padding-free");
 
         // ---- writing ----------------------------------------------------------------
-        // Streams straight to the file: a baked Sponza is hundreds of MB, and building the
-        // payload in memory first would double peak RSS during the bake.
+        // Streams directly to the file. A baked scene can be hundreds of MB, and building the
+        // payload in memory first would double the peak memory use of the bake.
         class Writer
         {
         public:
@@ -208,7 +207,7 @@ namespace vrf
                 uint64_t count = 0;
                 if (!Pod(count))
                     return false;
-                // Check the byte count, not the element count, and check it before resizing.
+                // The byte count, not the element count, is checked, and before resizing.
                 if (count > m_Remaining / sizeof(T))
                     return Fail();
                 v.resize(static_cast<size_t>(count));
@@ -239,9 +238,9 @@ namespace vrf
         };
 
         // ---- material encoding -------------------------------------------------------
-        // The variants are the only part of Mesh that is not a flat POD or a vector of PODs,
-        // so they get an explicit tag byte rather than riding on std::variant::index(), whose
-        // alternative order is a source-code detail rather than a format guarantee.
+        // The variants are the only part of Mesh that is neither a flat POD nor a vector of PODs.
+        // They are written with an explicit tag byte instead of std::variant::index(), whose
+        // alternative order is a source-code detail and not a format guarantee.
         enum class CoreTag : uint8_t
         {
             Unlit                 = 0,
@@ -521,13 +520,13 @@ namespace vrf
     {
         namespace fs = std::filesystem;
 
-        // Write to a temporary and rename, so a crash or a concurrent reader never sees a
-        // half-written cache that would then have to be detected as corrupt.
+        // Write to a temporary file and rename it, so that a crash or a concurrent reader never
+        // observes a half-written cache.
         const fs::path finalPath = fs::path(cachePath);
         const fs::path tempPath  = fs::path(std::string(cachePath) + ".tmp");
 
-        // Stamp the sources before creating anything, so the bake cannot observe its own
-        // intermediate files even if the exclusion above is ever loosened.
+        // The sources are stamped before any file is created, so the bake cannot observe its own
+        // intermediate files, independently of the exclusion in SourceStamp.
         const uint64_t sourceStamp = SourceStamp(sourcePath);
 
         {
@@ -723,8 +722,8 @@ namespace vrf
         if (!cache.write)
             return {};
 
-        // Bake the tangents in too. Without this every startup still pays GenerateTangents
-        // inside UploadMesh, which is one of the costs the cache exists to remove.
+        // Tangents are baked as well. Otherwise every startup pays for GenerateTangents inside
+        // UploadMesh, a cost the cache exists to remove.
         if (out.tangents.size() != out.positions.size() && out.normals.size() == out.positions.size() &&
             out.texCoords0.size() == out.positions.size())
         {
@@ -734,7 +733,7 @@ namespace vrf
 
         detail::CompressTexturesBc7(out);
 
-        // A bake failure must not fail the load - the mesh in `out` is already good.
+        // A bake failure does not fail the load; the mesh in `out` is already valid.
         if (auto baked = WriteBakedMesh(cachePath, path, out); !baked)
             LogWarning("asset cache: could not bake {}: {}", cachePath, baked.error().message);
         else

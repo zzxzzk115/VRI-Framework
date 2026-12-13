@@ -1,7 +1,7 @@
-// Single-pass-stereo triangle: rendered once with multiview (viewMask 0b11)
-// into a 2-layer eye target. SV_ViewID selects the eye - left red, right green
-// - plus a small parallax nudge. Identical for a real XR swapchain image and
-// the SimStereoRig's owned target.
+// Single-pass stereo triangle: rendered once with multiview (viewMask 0b11)
+// into a 2-layer eye target. SV_ViewID selects the eye tint (left red, right
+// green) and a small parallax offset. The shader is identical for an XR
+// swapchain image and the SimStereoRig's owned target.
 import vsh;
 
 struct VSOutput

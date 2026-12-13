@@ -13,7 +13,7 @@ namespace vrf
 {
     namespace
     {
-        // IEEE half -> float.
+        // Convert an IEEE 754 half to a float.
         float HalfToFloat(uint16_t h)
         {
             const uint32_t sign = static_cast<uint32_t>(h & 0x8000u) << 16;
@@ -57,7 +57,7 @@ namespace vrf
             return static_cast<uint8_t>(v * 255.0f + 0.5f);
         }
 
-        // Bytes per texel for the formats we can read back, plus a decode tag.
+        // Decode tag and bytes per texel for the formats that can be read back.
         enum class Decode
         {
             Rgba16f,
@@ -103,8 +103,9 @@ namespace vrf
             return MakeError("ReadbackTexture: unsupported format (need RGBA16_SFLOAT, RGBA8, or BGRA8)");
 
         const uint64_t tightPitch = uint64_t {w} * texelSize;
-        // WebGPU buffer/texture command copies require a 256-byte row pitch. Keep that
-        // padding in staging only; HostImage still exposes tightly packed pixels.
+        // WebGPU copies between buffers and textures require a row pitch that is a multiple of 256
+        // bytes. The padding is confined to the staging buffer; HostImage exposes tightly packed
+        // pixels.
         const uint64_t rowPitch =
             device.Api() == VriGraphicsAPI_WebGPU ? (tightPitch + 255) & ~uint64_t {255} : tightPitch;
         const uint64_t bytes = rowPitch * h;
@@ -197,7 +198,7 @@ namespace vrf
                         default:
                             break;
                     }
-                    d[3] = 255; // opaque - the RT alpha is coverage, not PNG transparency
+                    d[3] = 255; // opaque; the target's alpha is coverage, not transparency
                 }
             }
         }

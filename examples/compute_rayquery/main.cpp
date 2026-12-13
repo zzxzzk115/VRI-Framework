@@ -1,12 +1,13 @@
-// vrf compute_rayquery - headless validation of inline ray tracing (RayQuery)
-// over PROCEDURAL geometry: a BLAS of one AABB containing a unit sphere, traced
-// by a compute shader that does the ray-sphere test and commits the hit
-// (CommitProceduralPrimitiveHit). Readback asserts center-hit / corner-miss.
+// vrf compute_rayquery: headless validation of inline ray tracing (RayQuery)
+// over procedural geometry. A BLAS of one AABB contains a unit sphere; a compute
+// shader performs the ray-sphere test and commits the hit
+// (CommitProceduralPrimitiveHit). The readback asserts a hit at the center and a
+// miss at the corner.
 //
-// No RT pipeline / SBT - gates on hasRayQuery, so it runs on the native Metal
-// backend too. This exercises exactly the mechanism a 3D Gaussian ray tracer
-// (3DGRT) uses: a per-splat AABB proxy + a custom in-box gaussian intersection.
-// Validates VRI's new AABB acceleration-structure geometry on both backends.
+// No ray-tracing pipeline or SBT is used. The example is gated on hasRayQuery, so
+// it also runs on the native Metal backend. A 3D Gaussian ray tracer (3DGRT) uses
+// the same mechanism: a per-splat AABB proxy with a custom in-box intersection.
+// Covers VRI's AABB acceleration-structure geometry on both backends.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -55,7 +56,7 @@ int main()
 
     // ---- one AABB (procedural) around a unit sphere -----------------------
     const float         aabb[6]      = {-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
-    VriBuffer*          vertexBuffer = nullptr; // (aabb build input; name kept)
+    VriBuffer*          vertexBuffer = nullptr; // AABB build input
     const VriBufferDesc aabbDesc {.size           = sizeof(aabb),
                                   .usage          = VriBufferUsage_AccelerationBuildInput,
                                   .memoryLocation = VriMemoryLocation_HostUpload};
@@ -86,7 +87,7 @@ int main()
     const vrf::AsInstance instance = vrf::AsInstance::Make(vrf::Mat4 {1.0f}, blas->DeviceAddress());
     tlas->SetInstances(&instance, 1);
 
-    // ---- pipeline layout: set 0 { TLAS, RW out } + push constant ----------
+    // ---- pipeline layout: set 0 { TLAS, RW out } and push constants -------
     auto layoutInfo  = std::make_shared<vrf::fg::PipelineLayoutInfo>();
     layoutInfo->sets = {vrf::fg::PipelineLayoutInfo::Set {
         0,
@@ -143,7 +144,7 @@ int main()
         return 1;
     }
 
-    // ---- output + readback -------------------------------------------------
+    // ---- output and readback ----------------------------------------------
     const uint64_t      outSize   = uint64_t {kGrid} * kGrid * sizeof(float);
     VriBuffer*          outBuffer = nullptr;
     const VriBufferDesc outDesc {.size           = outSize,
@@ -159,7 +160,7 @@ int main()
         .size = outSize, .usage = VriBufferUsage_TransferDst, .memoryLocation = VriMemoryLocation_HostReadback};
     core.CreateBuffer(device.Handle(), &rbDesc, &readback);
 
-    // ---- record: build AS -> ray-query -> readback ------------------------
+    // ---- record: build AS, ray query, readback ----------------------------
     auto frameResult = vrf::Frame::Create(device);
     if (!frameResult)
     {

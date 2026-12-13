@@ -13,9 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  # Enforce clang-format over source/ examples/ tests/ (the root .clang-format). Pinned to
-  # 20.1.0 so CI and local `scripts/check-format` agree exactly. Vendored external/ (GaussForge,
-  # spz) and generated shader headers (their own DisableFormat .clang-format) are exempt.
+  # Checks clang-format over source/ examples/ tests/ with the root .clang-format. The version is
+  # pinned to 20.1.0 so that CI and the local `scripts/check-format` produce the same result.
+  # Vendored code under external/ (GaussForge, spz) and generated shader headers, which carry
+  # their own DisableFormat .clang-format, are exempt.
   format:
     name: clang-format
     runs-on: ubuntu-latest
@@ -28,11 +29,10 @@ jobs:
           files=$(git ls-files source examples tests | grep -E '\.(cpp|cc|h|hpp)$')
           echo "$files" | xargs clang-format --dry-run --Werror
 
-  # Build the vrf library (all loaders + shader-variant runtime + both window backends) and run
-  # the doctest suite. GPU-upload cases self-skip without a device; on Linux we install Mesa's
-  # lavapipe so Vulkan actually renders headless under Xvfb. examples compile on Windows and
-  # macOS (they only need to build, not run); they stay off on Linux, where the model picker
-  # (NFD) would pull GTK.
+  # Builds the vrf library with all loaders, the shader-variant runtime and both window backends,
+  # then runs the doctest suite. GPU upload cases skip without a device; on Linux, Mesa's
+  # lavapipe provides a headless Vulkan device under Xvfb. The examples are compiled on Windows
+  # and macOS but not run. They are disabled on Linux, where the model picker (NFD) requires GTK.
   desktop:
     name: desktop (${{ matrix.os }}, fbx=${{ matrix.fbx }})
     strategy:
@@ -60,8 +60,9 @@ jobs:
             libgl1-mesa-dev libglu1-mesa-dev libwayland-dev libxkbcommon-dev wayland-protocols \
             mesa-vulkan-drivers libgl1-mesa-dri xvfb
 
-      # Toolset 14.44 matches a vshadersystem prebuilt tier (so its runtime loader resolves as a
-      # prebuilt, not a source build) AND has C++23 <expected> (MSVC 19.44); 14.29 lacks <expected>.
+      # Toolset 14.44 matches a vshadersystem prebuilt tier, so its runtime loader resolves as a
+      # prebuilt package and not as a source build. It also provides C++23 <expected> (MSVC 19.44),
+      # which toolset 14.29 lacks.
       - name: Setup MSVC (Windows)
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
@@ -103,8 +104,8 @@ jobs:
         run: |
           find "$HOME/.xmake" -name install.txt -exec echo "==== {} ====" \; -exec cat {} \; || true
 
-  # macOS: build + run gate (separate job - macos-latest is arm64). GPU backends self-skip without
-  # a MoltenVK ICD.
+  # macOS build and test job, kept separate because macos-latest is arm64. GPU backends skip
+  # without a MoltenVK ICD.
   macos:
     name: desktop (macos-latest)
     runs-on: macos-latest

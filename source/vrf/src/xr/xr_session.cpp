@@ -94,9 +94,9 @@ namespace vrf::xr
                 xrDestroySession(session);
         }
 
-        // A runtime that has gone away must end up in Exiting, or nothing ever tears the session
-        // down: xrPollEvent just stops returning XR_SUCCESS, the state stays Running, and the app
-        // renders into a null target forever instead of dropping back to the desktop rig.
+        // A runtime that has gone away must end up in Exiting; otherwise nothing tears the
+        // session down: xrPollEvent stops returning XR_SUCCESS, the state stays Running, and
+        // the app keeps rendering into a null target instead of returning to the desktop rig.
         void Fail(XrResult r, const char* what)
         {
             if (r == XR_ERROR_INSTANCE_LOST || r == XR_ERROR_SESSION_LOST || r == XR_ERROR_RUNTIME_FAILURE)
@@ -147,7 +147,7 @@ namespace vrf::xr
                 }
                 event = {XR_TYPE_EVENT_DATA_BUFFER};
             }
-            // XR_EVENT_UNAVAILABLE is the normal end of the queue; anything else is the runtime.
+            // XR_EVENT_UNAVAILABLE is the normal end of the queue; any other result is an error.
             if (pr != XR_EVENT_UNAVAILABLE)
             {
                 Fail(pr, "xrPollEvent");
@@ -164,7 +164,7 @@ namespace vrf::xr
         impl->device   = &device;
         impl->instance = system.Instance();
 
-        // Native Vulkan handles -> XrGraphicsBindingVulkanKHR. Only meaningful
+        // Native Vulkan handles for XrGraphicsBindingVulkanKHR. Meaningful only
         // when the device was created through the system's create hooks.
         VriInteropInterface interop {};
         if (!Succeeded(vriGetInterface(device.Handle(), VRI_INTERFACE_INTEROP, sizeof(interop), &interop)))
@@ -204,7 +204,7 @@ namespace vrf::xr
             }
         }
 
-        // Stereo view configuration -> per-eye extent.
+        // Per-eye extent from the stereo view configuration.
         {
             uint32_t viewCount = 0;
             xrEnumerateViewConfigurationViews(system.Instance(),
@@ -264,7 +264,7 @@ namespace vrf::xr
             }
         }
 
-        // Wrap each swapchain VkImage as a VriTexture + a state-tracked fg wrapper.
+        // Wrap each swapchain VkImage as a VriTexture and a state-tracked fg wrapper.
         {
             uint32_t imageCount = 0;
             xrEnumerateSwapchainImages(impl->swapchain, 0, &imageCount, nullptr);

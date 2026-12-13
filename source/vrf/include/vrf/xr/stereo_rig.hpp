@@ -3,8 +3,8 @@
  *
  * Two implementations: XrSession (a real OpenXR session, vrf_with_openxr) and
  * SimStereoRig (desktop-driven emulation). Both hand out a 2-layer array color
- * target per frame, so a multiview renderer is oblivious to which rig drives
- * it - "enter VR" swaps the rig, not the renderer.
+ * target per frame, so a multiview renderer does not depend on which rig drives
+ * it; entering VR swaps the rig, not the renderer.
  *
  * Frame protocol:
  *   auto frame = rig.BeginFrame();               // pose/timing (XR: xrWaitFrame paces here)
@@ -51,8 +51,8 @@ namespace vrf::xr
         [[nodiscard]] virtual VriFormat ColorFormat() const = 0;
         [[nodiscard]] virtual bool      IsXr() const        = 0;
 
-        // True while frames should be pumped; false = rig wants to stop
-        // (session exiting / runtime loss). Sim rigs always return true.
+        // True while frames should be pumped; false when the rig is stopping
+        // (session exiting or runtime lost). Sim rigs always return true.
         [[nodiscard]] virtual bool IsRunning() const { return true; }
     };
 } // namespace vrf::xr

@@ -1,23 +1,22 @@
 /*
- * material.hpp - loader-agnostic material data with an OPEN shading model.
+ * material.hpp - loader-agnostic material data with an open shading model.
  *
- * A closed set of shading models can never be exhaustive (subsurface, hair, fluid,
- * the growing list of glTF KHR extensions, engine-custom BSDFs, node graphs...).
- * So Material is designed to be open, not enumerated:
+ * A closed set of shading models cannot be exhaustive (subsurface, hair, fluid,
+ * the growing list of glTF KHR extensions, engine-specific BSDFs, node graphs),
+ * so Material is open instead of enumerated:
  *
- *   1. `core`        - a fast-path std::variant over the COMMON models (Unlit /
- *                      PBR metallic-roughness / PBR spec-gloss / Phong).
- *   2. `extensions`  - an open, typed, lossless bag: name -> { typed params +
- *                      texture refs }. glTF KHR extensions, engine-custom, hair,
- *                      fluid, ... all live here. New material types need NO C++
- *                      change - just a new named extension.
- *   3. `features`    - MaterialFeature bitflags, a cheap routing/culling hint.
- *   4. `customShader`- escape hatch id for fully custom / node-graph materials.
+ *   1. `core`        - a std::variant over the common models (Unlit / PBR
+ *                      metallic-roughness / PBR spec-gloss / Phong).
+ *   2. `extensions`  - an open, typed, lossless map from a name to typed params
+ *                      and texture refs. glTF KHR extensions and engine-specific
+ *                      models are stored here; a new material type is a new named
+ *                      extension and requires no C++ change.
+ *   3. `features`    - MaterialFeature bitflags, a routing and culling hint.
+ *   4. `customShader`- id of a fully custom or node-graph material.
  *
- * The framework only CARRIES this data - it does not interpret exotic shading
- * (that is the renderer's job; see the "shading is developer-owned" stance).
- * Strongly-typed accessors are provided for the well-known glTF KHR extensions so
- * common cases are ergonomic without closing the set.
+ * The framework carries this data and does not interpret it; shading is the
+ * renderer's responsibility. Typed accessors are provided for the well-known
+ * glTF KHR extensions.
  *
  * Texture references are indices into the owning Mesh's `textures` array.
  */
@@ -112,8 +111,8 @@ namespace vrf
     // A single typed material parameter value.
     using MaterialParam = std::variant<float, int32_t, bool, Vec2, Vec3, Vec4, TextureRef, std::string>;
 
-    // A named extension = a bag of typed params (lossless capture of anything the
-    // fast-path core doesn't model).
+    // A named extension: a set of typed params that losslessly captures whatever the
+    // core variant does not model.
     struct MaterialExtension
     {
         std::unordered_map<std::string, MaterialParam> params;
@@ -160,13 +159,13 @@ namespace vrf
         void Set(std::string key, MaterialParam value) { params.insert_or_assign(std::move(key), std::move(value)); }
     };
 
-    // Cheap routing/culling hints (the source of truth is `extensions`).
+    // Routing and culling hints. `extensions` remains the source of truth.
     enum class MaterialFeature : uint32_t
     {
         None             = 0,
         Clearcoat        = 1u << 0,
         Transmission     = 1u << 1,
-        Volume           = 1u << 2, // volume / thin-walled -> subsurface look
+        Volume           = 1u << 2, // volume or thin-walled, subsurface appearance
         Sheen            = 1u << 3,
         Specular         = 1u << 4,
         Ior              = 1u << 5,
@@ -178,7 +177,7 @@ namespace vrf
         Custom           = 1u << 31, // customShader / engine-specific
     };
 
-    // Well-known glTF KHR extension names - use these as `extensions` keys.
+    // Well-known glTF KHR extension names, used as `extensions` keys.
     namespace ext_name
     {
         inline constexpr const char* Clearcoat        = "KHR_materials_clearcoat";
@@ -192,7 +191,7 @@ namespace vrf
         inline constexpr const char* EmissiveStrength = "KHR_materials_emissive_strength";
     } // namespace ext_name
 
-    // Strongly-typed views over the well-known extensions (empty if the extension is absent).
+    // Typed views over the well-known extensions (empty if the extension is absent).
     struct ClearcoatInfo
     {
         float      factor          = 0.0f;
@@ -255,10 +254,10 @@ namespace vrf
 
         uint32_t features = 0; // MaterialFeature bitmask hint
 
-        // Open, typed, lossless extensions (KHR / engine-custom / hair / fluid / ...).
+        // Open, typed, lossless extensions (KHR, engine-specific, hair, fluid).
         std::unordered_map<std::string, MaterialExtension> extensions;
 
-        // Escape hatch: id of a fully custom / node-graph material the framework doesn't model.
+        // Id of a fully custom or node-graph material that the framework does not model.
         std::string customShader;
 
         [[nodiscard]] MaterialModel Model() const
@@ -312,11 +311,11 @@ namespace vrf
         [[nodiscard]] std::optional<AnisotropyInfo>   Anisotropy() const;
         [[nodiscard]] std::optional<float>            EmissiveStrength() const;
         // Dielectric index of refraction (KHR_materials_ior). nullopt if the extension is absent;
-        // glTF/OpenPBR default is 1.5 (F0 = 0.04) when present without a value.
+        // the glTF/OpenPBR default of 1.5 (F0 = 0.04) applies when it is present without a value.
         [[nodiscard]] std::optional<float> Ior() const;
     };
 
-    // Fluent builder for hand-authoring a Material (loaders fill Material directly).
+    // Fluent builder for hand-authoring a Material. Loaders fill Material directly.
     class MaterialBuilder
     {
     public:

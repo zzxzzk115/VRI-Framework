@@ -1,10 +1,11 @@
 /*
  * gaussian_splat.hpp - 3D Gaussian Splatting data (loader-agnostic).
  *
- * GaussianSplatPoint is a 64-byte, 16-byte-aligned record uploadable to the GPU
- * verbatim (raw logit opacity + log-space scale + quaternion rotation + SH DC
- * term); higher-order SH coefficients live in the separate `sh` array. Layout
- * mirrors libvultra/vasset so a splat renderer can consume it directly.
+ * GaussianSplatPoint is a 64-byte, 16-byte-aligned record that can be uploaded to
+ * the GPU unchanged: raw logit opacity, log-space scale, quaternion rotation and
+ * the SH DC term. Higher-order SH coefficients are stored in the separate `sh`
+ * array. The layout matches libvultra/vasset so that a splat renderer can consume
+ * it directly.
  */
 #pragma once
 

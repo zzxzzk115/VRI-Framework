@@ -1,4 +1,4 @@
-// Tonemap: fullscreen Reinhard + gamma from the HDR scene color to the
+// Tonemap: fullscreen Reinhard and gamma from the HDR scene color to the
 // swapchain backbuffer.
 import vsh;
 

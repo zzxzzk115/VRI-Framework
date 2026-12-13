@@ -9,16 +9,16 @@ cd "$(dirname "$0")/.."
 git config core.hooksPath scripts/hooks
 echo "hooks enabled (core.hooksPath = scripts/hooks)."
 
-# Already have clang-format 20.x on PATH? Then nothing to provision.
+# Nothing to provision when clang-format 20.x is already on PATH.
 if command -v clang-format >/dev/null 2>&1; then
     case "$(clang-format --version)" in
         *"version 20."*) echo "clang-format 20.x already on PATH; done."; exit 0 ;;
     esac
 fi
 
-# Find a usable Python for the pip wheel (a self-contained clang-format binary).
-# Validate that the candidate actually runs - `command -v` also finds the Microsoft
-# Store execution-alias stub, which is not a real interpreter.
+# Find a usable Python for the pip wheel, which ships a self-contained clang-format binary.
+# Each candidate is executed once, because `command -v` also finds the Microsoft Store
+# execution-alias stub, which is not an interpreter.
 py=""
 for p in python3 python py; do
     command -v "$p" >/dev/null 2>&1 || continue

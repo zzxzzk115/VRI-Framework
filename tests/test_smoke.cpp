@@ -5,8 +5,8 @@
 #include <vrf/core/result.hpp>
 #include <vrf/platform/window.hpp>
 
-// CPU-only smoke tests: they don't create a device (no GPU/loader required here),
-// only exercise the framework's value types and error handling.
+// CPU-only smoke tests. No device is created, so neither a GPU nor a loader is required;
+// the tests exercise the framework's value types and error handling.
 
 TEST_CASE("Extent2D basics")
 {

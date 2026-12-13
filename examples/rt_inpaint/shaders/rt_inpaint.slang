@@ -1,15 +1,14 @@
-// rt_inpaint - the ray-traced-inpaint SHADING CORE, inline ray-query path.
+// rt_inpaint: shading core of a ray-traced inpaint, inline ray-query path.
 //
-// Per pixel: cast a primary ray into a TRIANGLE BLAS (a synthetic scene), take the
+// Per pixel: cast a primary ray into a triangle BLAS (a synthetic scene), take the
 // closest committed triangle hit, fetch its 3 vertices (non-indexed geometry, so
-// vertex k of triangle `prim` is 3*prim+k), derive the GEOMETRIC normal (cross
+// vertex k of triangle `prim` is 3*prim+k), derive the geometric normal (cross
 // product of two edges), interpolate the per-vertex albedo by the hit barycentrics,
-// and apply directional lambertian shading. A miss returns a sky gradient.
+// and apply directional Lambertian shading. A miss returns a sky gradient.
 //
-// This is exactly the work the pixelwise-viewpoint-warping RT inpaint does at each
+// This is the work the pixelwise-viewpoint-warping ray-traced inpaint does at each
 // disocclusion hole: trace a ray for the missing pixel and re-shade the scene it hits.
-// Proven here on the native Metal backend (hasRayQuery) before wiring into the warp
-// pipeline. Triangle path (committed hit), unlike gaussian_rt's procedural-AABB gather.
+// Uses the triangle path (committed hit), unlike gaussian_rt's procedural-AABB gather.
 import vsh;
 
 struct Camera
@@ -19,7 +18,7 @@ struct Camera
     float    pad0;
     uint2    resolution;
     uint2    pad1;
-    float3   lightDir; // world-space, points FROM light (normalized)
+    float3   lightDir; // world-space, points away from the light (normalized)
     float    pad2;
 };
 [[vk::push_constant]] ConstantBuffer<Camera> uCam;
@@ -33,8 +32,8 @@ struct Camera
     if (tid.x >= uCam.resolution.x || tid.y >= uCam.resolution.y)
         return;
 
-    // Primary ray from the inverse view-projection (no framebuffer Y flip - this is
-    // a compute ray tracer writing a storage image directly, like gaussian_rt).
+    // Primary ray from the inverse view-projection. No framebuffer Y flip: this is
+    // a compute ray tracer writing a storage image directly, as in gaussian_rt.
     const float2 uv     = (float2(tid.xy) + 0.5) / float2(uCam.resolution);
     const float2 ndc    = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     const float4 farW   = mul(uCam.invViewProj, float4(ndc, 1.0, 1.0));

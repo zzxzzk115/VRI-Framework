@@ -1,10 +1,10 @@
 /*
- * texture.hpp - the texture object flowing through the framegraph.
+ * texture.hpp - the texture object flowing through the frame graph.
  *
  * VRI barriers are fully explicit (before + after state), so unlike an
  * implicitly-tracked RHI this wrapper carries the texture's last-known
  * access/layout/stage state and a cache of the views (VriDescriptor) the
- * framegraph needs: attachment views per subresource, one sampled view per
+ * frame graph needs: attachment views per subresource, one sampled view per
  * aspect, and storage views per mip.
  *
  * A Texture either owns its VriTexture (transient-pool path) or borrows an
@@ -67,8 +67,8 @@ namespace vrf::fg
         [[nodiscard]] uint32_t    GetNumLayers() const noexcept { return m_desc.layers; }
         [[nodiscard]] explicit    operator bool() const noexcept { return m_texture != nullptr; }
 
-        // Render-target view for one subresource (or the whole layer range when
-        // layer/face are nullopt - multiview renders into all layers).
+        // Render-target view for one subresource, or for the whole layer range when
+        // layer/face are nullopt (multiview renders into all layers).
         [[nodiscard]] VriDescriptor* AttachmentView(ImageAspect,
                                                     std::optional<uint32_t> layer = std::nullopt,
                                                     std::optional<CubeFace> face  = std::nullopt);

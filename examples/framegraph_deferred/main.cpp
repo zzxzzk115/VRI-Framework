@@ -1,10 +1,10 @@
-// vrf framegraph_deferred - validation example for the vrf::fg framegraph
-// module: a 3-pass deferred pipeline (gbuffer MRT -> lighting -> tonemap to the
-// swapchain), with every inter-pass barrier, transient allocation, and
-// descriptor set produced by the framegraph hooks rather than by hand.
+// vrf framegraph_deferred: validation example for the vrf::fg frame graph
+// module. A 3-pass deferred pipeline (G-buffer MRT, lighting, tonemap to the
+// swapchain) in which every inter-pass barrier, transient allocation and
+// descriptor set is produced by the frame graph hooks.
 //
-// Prints transient-pool stats on exit. Run with Vulkan validation +
-// synchronization validation to gate the module (see the A1 checkpoint).
+// Prints transient-pool statistics on exit. Intended to run under Vulkan
+// validation with synchronization validation enabled.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -41,7 +41,7 @@ namespace
         glm::mat4 model;
     };
 
-    // Build a graphics pipeline + its layout-info bundle from cooked shaders.
+    // Builds a graphics pipeline and its layout-info bundle from cooked shaders.
     struct PipelineSetup
     {
         vrf::fg::PassPipeline pipeline;
@@ -168,7 +168,7 @@ int main()
     }
     vrf::ShaderLibrary shaders = std::move(*libResult);
 
-    // ---- framegraph services ----------------------------------------------
+    // ---- frame graph services ---------------------------------------------
     vrf::fg::TransientResources transientResources {device, kFramesInFlight};
     // One descriptor allocator per frame slot: sets from frame N-1 are still
     // consumed by the GPU while the CPU records frame N.
@@ -279,7 +279,7 @@ int main()
     // ---- frame loop -----------------------------------------------------------
     const auto start      = std::chrono::steady_clock::now();
     uint64_t   frameCount = 0;
-    // Exit automatically after a few seconds when driven by CI/verification.
+    // Exit automatically after a few seconds when driven by CI or verification.
     const bool autoExit      = std::getenv("VRF_EXAMPLE_AUTO_EXIT") != nullptr;
     const auto autoExitAfter = std::chrono::seconds(5);
 
@@ -325,7 +325,7 @@ int main()
         const glm::mat4 proj = glm::perspective(glm::radians(60.0f), aspect, 0.1f, 10.0f);
         pushConstants.mvp    = proj * view * pushConstants.model;
 
-        // ---- build & run this frame's graph --------------------------------
+        // ---- build and run this frame's graph ------------------------------
         FrameGraph           graph;
         FrameGraphBlackboard blackboard;
 
@@ -444,7 +444,7 @@ int main()
         renderContext.TransitionTexture(backbuffers[acquired.index],
                                         {VriAccess_None, VriLayout_Present, VriPipelineStage_AllCommands});
 
-        frames.Submit(); // no CPU wait - next iteration records while this frame draws
+        frames.Submit(); // no CPU wait; the next iteration records while this frame draws
         swapchain.Present();
         ++frameCount;
 

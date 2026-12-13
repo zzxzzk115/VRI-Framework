@@ -1,5 +1,5 @@
 /*
- * transient_resources.hpp - pooled allocator for framegraph textures/buffers.
+ * transient_resources.hpp - pooled allocator for frame graph textures/buffers.
  *
  * Resources are keyed by their Desc hash and recycled across frames; entries
  * idle for kMaxIdleFrames are destroyed by update(). With N frames in flight a
@@ -35,16 +35,16 @@ namespace vrf::fg
 
         struct MemoryStats
         {
-            uint64_t textures {0}; // approximate, bytes - everything the POOL holds
+            uint64_t textures {0}; // approximate bytes of everything the pool holds
             uint64_t buffers {0};
-            // What was actually alive at once. acquire/release ARE the framegraph's first and last
-            // use of a resource, so tracking the running sum between them is the peak concurrent
-            // working set with no lifetime analysis needed. The gap between this and the pool
-            // total above is the entire prize aliasing could win: pooling already recycles a desc
-            // across passes, so only descs that DIFFER can be overlapped, and that is the gap.
+            // Bytes alive at the same time. acquire and release bracket the frame graph's first
+            // and last use of a resource, so the running sum between them is the peak concurrent
+            // working set and needs no lifetime analysis. The difference between this figure and
+            // the pool total above bounds what aliasing could save: pooling already recycles a
+            // desc across passes, so only resources with different descs can overlap.
             uint64_t texturesPeak {0}; // max concurrent, previous complete frame
             uint64_t buffersPeak {0};
-            uint64_t texturesLive {0}; // right now
+            uint64_t texturesLive {0}; // currently acquired
             uint64_t buffersLive {0};
         };
         [[nodiscard]] MemoryStats getStats() const;
@@ -52,12 +52,12 @@ namespace vrf::fg
         // Advance one frame: age pooled entries, evict stale ones.
         void update();
 
-        // Destroy every pooled-idle resource NOW instead of letting update() age it out. For the
-        // moment the working set changes wholesale - a render-resolution or mode switch - where
-        // the stale-extent set would otherwise coexist with its replacement for kMaxIdleFrames
-        // (a doubled memory peak) and then die in one heartbeat (a destruction stutter mid-play).
-        // The caller owns the safety contract: only call after a device drain, when nothing
-        // pooled is still referenced by an in-flight frame.
+        // Destroy every idle pooled resource immediately instead of letting update() age it
+        // out. Intended for a wholesale change of the working set, such as a render-resolution
+        // or mode switch, where the stale-extent set would otherwise coexist with its
+        // replacement for kMaxIdleFrames (doubling the memory peak) and then be destroyed in
+        // a single frame (a visible stall). The caller must have drained the device, so that
+        // no pooled resource is still referenced by an in-flight frame.
         void purge();
 
         [[nodiscard]] Texture* acquireTexture(const Texture::Desc&);
@@ -72,7 +72,7 @@ namespace vrf::fg
         uint64_t      m_frame {0};
 
         // Bytes currently acquired, the running max within the frame being recorded, and the
-        // completed frame's max. Approximate in exactly the way approximateSize() is.
+        // completed frame's max. Approximate in the same way as approximateSize().
         uint64_t m_liveTextures {0}, m_peakTextures {0}, m_lastPeakTextures {0};
         uint64_t m_liveBuffers {0}, m_peakBuffers {0}, m_lastPeakBuffers {0};
 

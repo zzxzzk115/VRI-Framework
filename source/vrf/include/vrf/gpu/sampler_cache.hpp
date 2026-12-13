@@ -1,9 +1,10 @@
 /*
- * sampler_cache.hpp - desc-keyed sampler descriptor cache. Samplers are tiny
- * immutable objects requested repeatedly with identical state (per pass, per
- * material); the cache hands back one VriDescriptor per distinct desc and owns
- * them all. A thin wrapper over the generic ResourceCache: keyed by the full
- * desc (memcmp equality, so no hash-collision mix-ups) with RAII handles.
+ * sampler_cache.hpp - sampler descriptor cache keyed by the sampler desc.
+ *
+ * Samplers are small immutable objects requested repeatedly with identical state (per pass, per
+ * material). The cache returns one VriDescriptor per distinct desc and owns all of them. It is a
+ * thin wrapper over the generic ResourceCache, keyed by the full desc with memcmp equality, so a
+ * hash collision cannot alias two samplers.
  */
 #pragma once
 
@@ -24,7 +25,7 @@ namespace vrf
             VriSamplerDesc desc;
             bool           operator==(const SamplerKey& o) const noexcept
             {
-                return std::memcmp(&desc, &o.desc, sizeof(desc)) == 0; // exact bytes -> no collision aliasing
+                return std::memcmp(&desc, &o.desc, sizeof(desc)) == 0; // byte-exact comparison
             }
         };
         struct SamplerKeyHash
@@ -44,7 +45,8 @@ namespace vrf
         SamplerCache(SamplerCache&&) noexcept            = default;
         SamplerCache& operator=(SamplerCache&&) noexcept = default;
 
-        // Cached create-or-return; nullptr on creation failure.
+        // Return the cached sampler for the desc, creating it on first use; nullptr on creation
+        // failure.
         [[nodiscard]] VriDescriptor* Get(const VriSamplerDesc&);
 
         void Clear() noexcept { m_cache.Clear(); }

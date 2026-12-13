@@ -24,7 +24,8 @@ namespace vrf
 
     Expected<Hud> Hud::Create(RenderDevice& device, Shader vertex, Shader fragment)
     {
-        // Just a push constant (no descriptor sets - text is untextured colored triangles).
+        // A push-constant range only. Text is untextured colored triangles, so no descriptor sets
+        // are needed.
         PipelineLayoutBuilder layoutBuilder;
         layoutBuilder.SetShaderStages(VriShaderStage_AllGraphics);
         layoutBuilder.AddPushConstant(0, sizeof(HudPush), VriShaderStage_Vertex);

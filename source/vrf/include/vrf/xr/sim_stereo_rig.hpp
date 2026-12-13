@@ -19,7 +19,7 @@ namespace vrf::xr
 {
     struct SimStereoRigDesc
     {
-        Extent2D  eyeExtent {1440, 1600}; // per-eye resolution (Quest-2-ish default)
+        Extent2D  eyeExtent {1440, 1600}; // per-eye resolution (default close to Quest 2)
         VriFormat colorFormat {VriFormat_RGBA8_UNORM};
         float     ipdMeters {0.063f};
         Fov       fov {Fov::Symmetric(glm::radians(45.0f), glm::radians(45.0f))};

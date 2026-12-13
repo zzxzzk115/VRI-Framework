@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-// GaussForge (+ spz) is the single Gaussian backend; its headers are confined to this .cpp.
+// GaussForge (with spz) is the only Gaussian backend; its headers are confined to this .cpp.
 #include <gf/core/gauss_ir.h>
 #include <gf/io/reader.h>
 #include <gf/io/registry.h>
@@ -40,7 +40,7 @@ namespace vrf
             return ext;
         }
 
-        // GaussForge registry key: *.compressed.ply -> "compressed.ply", else the lowercase
+        // GaussForge registry key: "compressed.ply" for *.compressed.ply, otherwise the lowercase
         // extension (ply / spz / splat / ksplat).
         std::string GaussForgeFormatKey(std::string_view path)
         {
@@ -57,8 +57,8 @@ namespace vrf
         // Decode `path` with the GaussForge reader registered for `key` and map its structure-of-
         // arrays IR onto the framework's 64-byte GaussianSplatPoint. Values are copied raw (opacity
         // = logit, scale = log-space, SH DC as stored); only the quaternion is reordered from the
-        // IR's [w,x,y,z] to the point's xyzw. No coordinate-convention change is applied - the
-        // app/renderer decides. Higher-order SH is carried verbatim in `sh`.
+        // IR's [w,x,y,z] to the point's xyzw. No coordinate-convention change is applied; that is
+        // left to the renderer. Higher-order SH is copied unchanged into `sh`.
         Expected<void> LoadGaussianSplatWithKey(std::string_view path, const std::string& key, GaussianSplat& out)
         {
             const std::vector<uint8_t> bytes = ReadBinaryFile(std::string(path));

@@ -14,11 +14,12 @@ namespace vrf
 {
     namespace
     {
-        // Backend selection follows VRI's own convention (examples/common/example_app.h): the
-        // VRI_API env var (vulkan|d3d12|opengl|metal|webgpu) forces a backend, and anything else
-        // - including unset - leaves it to VriGraphicsAPI_Auto. Reusing VRI's env-var name (rather
-        // than a parallel one) keeps the framework consistent with VRI for anyone who knows it.
-        // Only consulted when the caller left desc.api as Auto, so explicit code always wins.
+        // Backend selection follows VRI's convention (examples/common/example_app.h): the
+        // VRI_API environment variable (vulkan|d3d12|opengl|metal|webgpu) forces a backend,
+        // and any other value, including unset, leaves the choice to VriGraphicsAPI_Auto.
+        // The variable name is shared with VRI so that one setting controls both. It is
+        // consulted only when the caller left desc.api as Auto, so an explicit value in code
+        // takes precedence.
         GraphicsApi ResolveApi(GraphicsApi requested)
         {
             if (requested != GraphicsApi::Auto)

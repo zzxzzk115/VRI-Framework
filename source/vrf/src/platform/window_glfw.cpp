@@ -57,7 +57,7 @@ namespace vrf
             void PollEvents() override { glfwPollEvents(); }
 
 #if defined(VRF_WITH_IMGUI)
-            // install_callbacks=true chains ImGui's input callbacks onto GLFW (and onto ours).
+            // install_callbacks=true chains ImGui's input callbacks onto those already set on GLFW.
             bool InitImGui() override { return ImGui_ImplGlfw_InitForOther(m_window, true); }
             void NewImGuiFrame() override { ImGui_ImplGlfw_NewFrame(); }
             void ShutdownImGui() override { ImGui_ImplGlfw_Shutdown(); }

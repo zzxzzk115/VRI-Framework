@@ -1,8 +1,8 @@
 /*
  * ui_window.hpp - dockable tool windows for ImGui apps. Pair with DockspaceHost.
  *
- * A window owns its Begin(title(), &open()) / End(). `name` is the "###id" docking and
- * imgui.ini key on, so the display label can change without losing the layout.
+ * A window owns its Begin(title(), &open()) / End(). `name` is the "###id" that docking
+ * and imgui.ini key on, so the display label can change without losing the layout.
  * Ctx is the app's own per-frame context.
  */
 #pragma once
@@ -32,7 +32,7 @@ namespace vrf::ui
         UIWindow& operator=(const UIWindow&) = delete;
 
         virtual void onDraw(Ctx&) = 0;
-        // Fires once on the open -> closed edge; release per-window GPU targets here.
+        // Fires once on the open-to-closed transition; release per-window GPU targets here.
         virtual void onClosed(Ctx&) {}
 
         [[nodiscard]] const std::string& name() const noexcept { return m_Name; }
@@ -66,7 +66,7 @@ namespace vrf::ui
             return ref;
         }
 
-        // Draw every open window; fire onClosed on the open -> closed edge.
+        // Draw every open window; fire onClosed on the open-to-closed transition.
         void draw(Ctx& ctx)
         {
             for (auto& window : m_Windows)

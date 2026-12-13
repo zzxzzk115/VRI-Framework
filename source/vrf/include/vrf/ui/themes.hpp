@@ -49,7 +49,7 @@ namespace vrf::ui
     namespace detail
     {
         // Shared skin scaffolding: start from stock dark, then repaint the key slots from a
-        // small palette (panel gray ramp + one accent) - enough to carry each editor's look.
+        // small palette (a panel gray ramp and one accent).
         struct SkinPalette
         {
             ImVec4 text;

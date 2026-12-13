@@ -1,5 +1,5 @@
 /*
- * xr_system.hpp - OpenXR instance/system probe, run BEFORE RenderDevice::Create.
+ * xr_system.hpp - OpenXR instance/system probe, run before RenderDevice::Create.
  *
  * XR_KHR_vulkan_enable2 requires the XR runtime to interpose Vulkan
  * instance/device creation and to pick the VkPhysicalDevice, so XR
@@ -45,8 +45,8 @@ namespace vrf::xr
         XrSystem& operator=(XrSystem&& other) noexcept;
 
         // Create the XrInstance, find an HMD system, and resolve the enable2
-        // entry points. Fails cleanly (Expected error) when no runtime or no
-        // HMD is available - callers fall back to SimStereoRig.
+        // entry points. Returns an Expected error when no runtime or no HMD is
+        // available; callers fall back to SimStereoRig.
         [[nodiscard]] static Expected<XrSystem> Probe(const XrSystemDesc& = {});
 
         // Feed to RenderDeviceDesc::nativeCreateInfo (a VriVulkanCreateHooks*).
@@ -65,7 +65,7 @@ namespace vrf::xr
         // headset reports different frusta under different runtimes (Pimax's
         // parallel-projection mode is a runtime setting, not a device one).
         // Empty / zero when the query failed. OpenXR exposes no device serial
-        // number, so there is deliberately no accessor for one.
+        // number, so no accessor for one is provided.
         [[nodiscard]] const std::string& RuntimeName() const;
         [[nodiscard]] const std::string& RuntimeVersion() const; // "major.minor.patch"
         [[nodiscard]] uint32_t           VendorId() const;

@@ -7,7 +7,7 @@ option("vrf_loader_fbx")
     set_description("Enable FBX model loading via OpenFBX")
 option_end()
 
-option("vrf_build_examples") -- build examples?
+option("vrf_build_examples")
     set_default(true)
     set_showmenu(true)
     set_description("Enable VRI-Framework examples")
@@ -19,7 +19,7 @@ option("vrf_build_benchmarks")
     set_description("Build CPU asset-cache and BC7 comparison tools (adds libktx for the baseline)")
 option_end()
 
-option("vrf_build_tests") -- build tests?
+option("vrf_build_tests")
     set_default(true)
     set_showmenu(true)
     set_description("Enable VRI-Framework tests")
@@ -38,8 +38,8 @@ option("vrf_window_glfw")
     set_description("Build the GLFW window backend")
 option_end()
 
--- KTX2 texture loading via libktx (heavy: CMake + astc-encoder + zstd). Opt-in so the
--- default build stays minimal; DDS/KTX(v1) always work via the vendored dds-ktx header.
+-- KTX2 texture loading via libktx, a heavy dependency (CMake, astc-encoder, zstd). Opt-in so
+-- the default build stays minimal; DDS and KTX1 always load through the vendored dds-ktx header.
 option("vrf_loader_ktx2")
     set_default(false)
     set_showmenu(true)
@@ -59,34 +59,34 @@ option("vrf_bake_bc7_simd")
     set_description("Use ISPC SIMD BC7 encoding on x86-64 (portable fallback elsewhere)")
 option_end()
 
--- Optional Dear ImGui integration (Application onGui + RenderModule draw, via VRI's imgui
--- extension and the SDL3/GLFW platform backends for input).
+-- Optional Dear ImGui integration (Application onGui and RenderModule draw), using VRI's imgui
+-- extension and the SDL3/GLFW platform backends for input.
 option("vrf_with_imgui")
     set_default(true)
     set_showmenu(true)
     set_description("Enable the Dear ImGui integration")
 option_end()
 
--- Optional OpenXR support (vrf::xr): XrSystem device-creation probe + XrSession stereo rig
--- over VRI's interop extension (XR_KHR_vulkan_enable2 + wrapped swapchain images). The
--- OpenXR-free parts of vrf::xr (StereoRig, SimStereoRig - desktop stereo emulation) are
--- always built. Vulkan backend only.
--- Optional vplot (vrf::PlotView): matplotlib-quality figures rendered into a GPU texture and,
--- with vrf_with_imgui, into an ImGui panel. Off by default: it pulls freetype + zlib and only
--- earns its place in tools that actually plot (benchmark reports, profiling views).
+-- Optional vplot (vrf::PlotView): figures rendered into a GPU texture and, with vrf_with_imgui,
+-- into an ImGui panel. Off by default because it pulls freetype and zlib and is needed only by
+-- tools that plot (benchmark reports, profiling views).
 option("vrf_with_vplot")
     set_default(false)
     set_showmenu(true)
     set_description("Enable the vplot plotting integration")
 option_end()
 
+-- Optional OpenXR support (vrf::xr): XrSystem device-creation probe and XrSession stereo rig
+-- over VRI's interop extension (XR_KHR_vulkan_enable2 and wrapped swapchain images). The parts
+-- of vrf::xr that do not depend on OpenXR (StereoRig, and SimStereoRig for desktop stereo
+-- emulation) are always built. Vulkan backend only.
 option("vrf_with_openxr")
     set_default(false)
     set_showmenu(true)
     set_description("Enable OpenXR support (vrf::xr XrSystem/XrSession; needs the Vulkan backend)")
 option_end()
 
--- Optional Tracy profiler integration (zones in the frame stream, framegraph
+-- Optional Tracy profiler integration (zones in the frame stream, frame graph
 -- services, and XR session; VRF_ZONE for app code).
 option("vrf_with_tracy")
     set_default(false)
@@ -102,9 +102,9 @@ option("vrf_loader_draco")
     set_description("Enable Draco-compressed glTF (KHR_draco_mesh_compression)")
 option_end()
 
--- Re-cook the examples' shader variant libraries (.vshlib) from their .slang sources using
--- the vshadersystem `vshaderc` host tool, regenerating the committed byte headers. Opt-in so
--- the default build needs no Slang toolchain (the cooked .vshlib headers are committed).
+-- Re-cook the examples' shader variant libraries (.vshlib) from their .slang sources with the
+-- vshadersystem `vshaderc` host tool and regenerate the committed byte headers. Opt-in, so the
+-- default build needs no Slang toolchain.
 option("vrf_cook_shaders")
     set_default(false)
     set_showmenu(true)

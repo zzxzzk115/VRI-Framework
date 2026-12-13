@@ -12,14 +12,14 @@ try {
     git config core.hooksPath scripts/hooks
     Write-Host "hooks enabled (core.hooksPath = scripts/hooks)."
 
-    # Already have clang-format 20.x on PATH? Then nothing to provision.
+    # Nothing to provision when clang-format 20.x is already on PATH.
     $cf = (Get-Command clang-format -ErrorAction SilentlyContinue).Source
     if ($cf -and ((& $cf --version) -match 'version 20\.')) {
         Write-Host "clang-format 20.x already on PATH; done."
         exit 0
     }
 
-    # Find a usable Python (skip the Microsoft Store execution-alias stub).
+    # Find a usable Python, skipping the Microsoft Store execution-alias stub.
     $py = $null
     foreach ($p in "python", "python3", "py") {
         $src = (Get-Command $p -ErrorAction SilentlyContinue).Source

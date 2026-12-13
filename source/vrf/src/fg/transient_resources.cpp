@@ -41,8 +41,8 @@ namespace
     }
 
     // Bytes per texel, or per 4x4 block for the compressed formats (blockDim comes back as 4).
-    // 0 for Unknown: a desc that cannot be sized should contribute nothing rather than a
-    // plausible-looking lie.
+    // 0 for Unknown: a desc that cannot be sized contributes nothing rather than a
+    // plausible but wrong figure.
     [[nodiscard]] uint32_t texelSize(const VriFormat format, uint32_t& blockDim)
     {
         blockDim = 1;
@@ -95,7 +95,7 @@ namespace
             case VriFormat_RG32_UINT:
             case VriFormat_RG32_SINT:
             case VriFormat_RG32_SFLOAT:
-            // Two planes plus padding wherever it is reported at all; 8 is the honest figure.
+            // Two planes plus padding on implementations that report a size; 8 covers both.
             case VriFormat_D32_SFLOAT_S8_UINT:
                 return 8;
 
@@ -122,8 +122,8 @@ namespace
                 blockDim = 4;
                 return 16;
 
-            // No default: a format added to VriFormat must be sized here, and the compiler is what
-            // should say so - not a stat that silently keeps reporting a number.
+            // No default case: a format added to VriFormat must be sized here, and omitting the
+            // default makes the compiler report the missing case.
             case VriFormat_Unknown:
             case VriFormat_Count:
             case VriFormat_MaxEnum:
@@ -134,14 +134,12 @@ namespace
 
     [[nodiscard]] uint64_t approximateSize(const vrf::fg::Texture::Desc& desc)
     {
-        // Sized from the FORMAT. This assumed 4 bytes/texel for everything until 2026-08-21, which
-        // halves every fp16 and 32-bit-pair target - and those are exactly what a deferred
-        // renderer's transients are, so the figure was ~2x low precisely where it mattered and the
-        // stat could not be used to reason about memory at all.
+        // Sized from the format rather than a fixed 4 bytes per texel, which would halve every
+        // fp16 and 32-bit-pair target, the formats most transients of a deferred renderer use.
         //
-        // Still approximate, and deliberately: no alignment or tiling padding, and the mip tail is
-        // the 1/3 geometric estimate rather than a walk of the chain. It is a budget readout, not
-        // an allocation.
+        // The result is still approximate by design: no alignment or tiling padding, and the
+        // mip tail is the 1/3 geometric estimate rather than a walk of the chain. It is a
+        // budget readout, not an allocation size.
         uint32_t       blockDim = 1;
         const uint64_t texel    = texelSize(desc.format, blockDim);
         const uint64_t width    = (uint64_t {desc.extent.width} + blockDim - 1) / blockDim;
@@ -238,7 +236,7 @@ namespace vrf::fg
         // Device-local textures are only touched by GPU commands on one queue;
         // barriers order cross-frame reuse, so pooled entries are reusable
         // immediately.
-        // Live accounting brackets the framegraph's first and last use of the resource, so it
+        // Live accounting brackets the frame graph's first and last use of the resource, so it
         // is charged whether the texture came from the pool or was created here.
         m_liveTextures += approximateSize(desc);
         m_peakTextures = std::max(m_peakTextures, m_liveTextures);
@@ -250,10 +248,10 @@ namespace vrf::fg
             return texture;
         }
 
-        // Name it by its SHAPE, not by a caller-supplied string: the pool keys on the desc hash
-        // and recycles one texture across many passes, so a pass name would be a lie the moment it
-        // was reused. Shape is what a memory listing needs anyway - it turns "80 unnamed objects,
-        // 2993 MB" into a line per distinct target size.
+        // The debug name describes the shape, not a caller-supplied string: the pool keys on
+        // the desc hash and recycles one texture across many passes, so a pass name would be
+        // wrong after the first reuse. A shape name also gives a memory listing one line per
+        // distinct target size instead of a set of unnamed objects.
         auto created = Texture::Create(m_device, desc);
         if (!created)
         {
@@ -288,8 +286,8 @@ namespace vrf::fg
         auto& group = m_buffers.entryGroups[hashDesc(desc)];
 
         // Host-visible buffers (uniforms) are map-written by the CPU, which
-        // races the GPU still reading the previous frame - hold them back a
-        // full frames-in-flight window. Device-local buffers are ordered by
+        // races the GPU still reading the previous frame, so they are held back
+        // for a full frames-in-flight window. Device-local buffers are ordered by
         // barriers like textures.
         m_liveBuffers += desc.dataSize();
         m_peakBuffers = std::max(m_peakBuffers, m_liveBuffers);

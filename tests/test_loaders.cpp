@@ -18,9 +18,9 @@
 #include <vrf/gpu/render_device.hpp>
 #include <vrf/gpu/upload.hpp>
 
-// Loaders are exercised against REAL asset files committed under tests/assets/ (small,
-// self-generated - no license issues, CI needs no external files). Gaussian formats,
-// which are trivial to synthesize, are generated in code. GPU tests skip when no device.
+// Texture loaders are exercised against small generated asset files committed under
+// tests/assets/, so CI needs no external files. Gaussian splat inputs are synthesized in
+// code. GPU tests skip when no device is available.
 
 namespace
 {
@@ -48,7 +48,7 @@ namespace
     std::string AssetPath(const char* name) { return std::string(VRF_TEST_ASSET_DIR) + "/" + name; }
 } // namespace
 
-// ---- textures: real committed fixture files ----
+// Textures: committed fixture files
 
 TEST_CASE("image loader: PNG fixture (stb)")
 {
@@ -84,7 +84,7 @@ TEST_CASE("DDS loader: BC3-compressed fixture")
     CHECK(texture.subresources[0].size == 16); // one 4x4 BC3 block
 }
 
-// ---- gaussian splats: synthesized in code ----
+// Gaussian splats: synthesized in code
 
 TEST_CASE("gaussian .splat loader round-trip (synthetic)")
 {
@@ -143,7 +143,7 @@ TEST_CASE("gaussian 3DGS PLY loader (synthetic)")
     std::filesystem::remove(path);
 }
 
-// ---- GPU upload: real compressed fixture + a synthetic multi-mip image ----
+// GPU upload: compressed fixture and a synthetic multi-mip image
 
 TEST_CASE("GPU upload: BC3 fixture + multi-mip (skips without a device)")
 {
@@ -163,7 +163,7 @@ TEST_CASE("GPU upload: BC3 fixture + multi-mip (skips without a device)")
         }
     });
 
-    // (1) Real BC3-compressed DDS -> GPU (exercises the compressed upload path).
+    // (1) BC3-compressed DDS fixture, exercising the compressed upload path.
     {
         vrf::Texture bc;
         REQUIRE(vrf::LoadKtxDds(AssetPath("bc3_4x4.dds"), bc).has_value());
@@ -172,10 +172,10 @@ TEST_CASE("GPU upload: BC3 fixture + multi-mip (skips without a device)")
         REQUIRE(result.has_value());
         CHECK(result->texture != nullptr);
         CHECK(errorCount == 0);
-        // RAII: GpuTexture frees itself at scope exit (no Destroy()).
+        // GpuTexture releases its resources at scope exit.
     }
 
-    // (2) Synthetic uncompressed RGBA8 with two mips (2x2 then 1x1) - the multi-mip path.
+    // (2) Synthetic uncompressed RGBA8 with two mip levels, 2x2 and 1x1: the multi-mip path.
     {
         vrf::Texture tex;
         tex.width       = 2;
@@ -190,13 +190,13 @@ TEST_CASE("GPU upload: BC3 fixture + multi-mip (skips without a device)")
         auto result = vrf::UploadTexture(*device, tex);
         REQUIRE(result.has_value());
         CHECK(errorCount == 0);
-        // RAII: GpuTexture frees itself at scope exit (no Destroy()).
+        // GpuTexture releases its resources at scope exit.
     }
 
     vrf::SetLogSink({});
 }
 
-// ---- optional: real gaussian / texture assets via env vars (local only) ----
+// Optional: external gaussian and texture assets selected by environment variables
 
 TEST_CASE("real 3DGS PLY (via VRF_TEST_PLY)")
 {

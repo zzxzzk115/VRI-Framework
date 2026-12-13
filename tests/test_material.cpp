@@ -9,9 +9,9 @@
 #include <vrf/asset/loaders/gltf_loader.hpp>
 #include <vrf/asset/material.hpp>
 
-// The material model is OPEN: a fast-path variant for common models + a typed,
-// lossless extension bag + a customShader escape hatch. New material types
-// (subsurface, hair, fluid, future KHR extensions) need no C++ change.
+// The material model is open: a fast-path variant for common models, a typed lossless
+// extension bag and a customShader id for everything else. New material types
+// (subsurface, hair, fluid, further KHR extensions) need no C++ change.
 
 TEST_CASE("material: fast-path core variant")
 {
@@ -41,13 +41,13 @@ TEST_CASE("material: typed KHR extension + strongly-typed view")
     CHECK(cc->factor == doctest::Approx(0.8f));
     CHECK(cc->roughnessFactor == doctest::Approx(0.2f));
     CHECK(cc->texture.index == 3);
-    CHECK_FALSE(m.Transmission().has_value()); // absent extension -> nullopt
+    CHECK_FALSE(m.Transmission().has_value()); // an absent extension yields nullopt
 }
 
 TEST_CASE("material: custom / exotic materials via escape hatch + open extension")
 {
-    // Hair has no standard model: carry it as a customShader id + a named extension bag.
-    // The framework does not interpret it - the renderer does.
+    // Hair has no standard model: it is carried as a customShader id and a named extension bag.
+    // The framework does not interpret it; the renderer does.
     vrf::Material m = vrf::MaterialBuilder {}.SetName("fur").SetCustomShader("hair_marschner").Build();
     CHECK(m.customShader == "hair_marschner");
     CHECK(m.HasFeature(vrf::MaterialFeature::Custom));
@@ -66,8 +66,8 @@ TEST_CASE("material: custom / exotic materials via escape hatch + open extension
     CHECK_FALSE(ext->Has("nonexistent"));
 }
 
-// Self-contained: a synthetic glTF (materials only, no external buffers) exercises the
-// glTF loader's KHR extension parsing + typed views in CI - no external asset needed.
+// A synthetic glTF with materials only and no external buffers exercises the glTF loader's
+// KHR extension parsing and the typed views, so CI needs no external asset.
 TEST_CASE("glTF loader parses KHR extensions (synthetic)")
 {
     static const char* kGltf = R"({
@@ -97,11 +97,11 @@ TEST_CASE("glTF loader parses KHR extensions (synthetic)")
     REQUIRE(mesh.materials.size() == 1);
     const vrf::Material& m = mesh.materials[0];
 
-    // fast-path core parsed
+    // The fast-path core is parsed.
     REQUIRE(m.As<vrf::PbrMetallicRoughnessMaterial>() != nullptr);
     CHECK(m.As<vrf::PbrMetallicRoughnessMaterial>()->metallicFactor == doctest::Approx(0.25f));
 
-    // extensions captured + feature flags set + typed views work
+    // Extensions are captured, feature flags are set and the typed views work.
     CHECK(m.HasFeature(vrf::MaterialFeature::Clearcoat));
     CHECK(m.HasFeature(vrf::MaterialFeature::Sheen));
     CHECK(m.HasFeature(vrf::MaterialFeature::Transmission));
@@ -123,7 +123,7 @@ TEST_CASE("glTF loader parses KHR extensions (synthetic)")
     std::filesystem::remove(path);
 }
 
-// Optional: verify the glTF loader parses KHR material extensions from a real asset.
+// Optional: verify that the glTF loader parses KHR material extensions from an external asset.
 TEST_CASE("real glTF KHR extensions (via VRF_TEST_GLTF)")
 {
     const char* gltfPath = std::getenv("VRF_TEST_GLTF");

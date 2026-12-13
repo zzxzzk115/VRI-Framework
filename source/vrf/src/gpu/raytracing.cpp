@@ -9,14 +9,14 @@
 
 namespace vrf
 {
-    // ---- RayTracing (interface table) -------------------------------------
+    // RayTracing (interface table)
 
     Expected<RayTracing> RayTracing::Get(RenderDevice& device)
     {
-        // Acceleration structures back BOTH the SBT ray-tracing pipeline
-        // (hasRayTracing) and inline ray query (hasRayQuery) - the latter is all
-        // the native Metal backend exposes (no DXR-style SBT). Allow either so
-        // Blas/Tlas build for inline-RT-only devices too.
+        // Acceleration structures serve both the ray-tracing pipeline with a shader binding table
+        // (hasRayTracing) and inline ray query (hasRayQuery). The native Metal backend exposes only
+        // the latter. Either capability is accepted, so that Blas and Tlas can be built on devices
+        // with ray query only.
         if (device.Desc()->hasRayTracing == VRI_FALSE && device.Desc()->hasRayQuery == VRI_FALSE)
         {
             return MakeError(VriResult_Unsupported, "RayTracing::Get", "device has no ray tracing or ray query");
@@ -30,7 +30,7 @@ namespace vrf
         return out;
     }
 
-    // ---- AsInstance ----------------------------------------------------------
+    // AsInstance
 
     AsInstance AsInstance::Make(const Mat4&    transform,
                                 const uint64_t blasAddress,
@@ -40,7 +40,7 @@ namespace vrf
                                 const uint8_t  flags)
     {
         AsInstance out;
-        // glm is column-major; the record wants a 3x4 row-major matrix.
+        // glm is column-major; the record stores a 3x4 row-major matrix.
         for (int row = 0; row < 3; ++row)
         {
             for (int col = 0; col < 4; ++col)
@@ -54,7 +54,7 @@ namespace vrf
         return out;
     }
 
-    // ---- Blas -----------------------------------------------------------------
+    // Blas
 
     Blas::~Blas() { Reset(); }
 
@@ -175,8 +175,9 @@ namespace vrf
 
         const VriCoreInterface& core = device.Core();
 
-        // The size lands in a device buffer first: the query writes from the GPU timeline, and a
-        // host-visible destination would be a mapped write racing the copy it is meant to report.
+        // The size is written to a device-local buffer first: the query result is produced on the
+        // GPU timeline, and a host-visible destination would be accessed through a mapping that
+        // races that write.
         VriBufferDesc sizeDesc {};
         sizeDesc.size  = sizeof(uint64_t);
         sizeDesc.usage = VriBufferUsage_StorageBuffer | VriBufferUsage_TransferSrc | VriBufferUsage_TransferDst;
@@ -261,7 +262,7 @@ namespace vrf
         m_device = nullptr;
     }
 
-    // ---- Tlas -----------------------------------------------------------------
+    // Tlas
 
     Tlas::~Tlas() { Reset(); }
 
@@ -395,7 +396,7 @@ namespace vrf
         m_device         = nullptr;
     }
 
-    // ---- RayTracingPipeline ----------------------------------------------------
+    // RayTracingPipeline
 
     RayTracingPipeline::~RayTracingPipeline() { Reset(); }
 
@@ -458,7 +459,7 @@ namespace vrf
         m_device   = nullptr;
     }
 
-    // ---- RayTracingPipelineBuilder ----------------------------------------------
+    // RayTracingPipelineBuilder
 
     RayTracingPipelineBuilder& RayTracingPipelineBuilder::SetRayGen(const Shader& shader)
     {
@@ -541,8 +542,8 @@ namespace vrf
             return MakeError(r, "RayTracingPipelineBuilder::Build", "CreateRayTracingPipeline failed");
         }
 
-        // ---- shader binding table: one baseAlignment-strided record per group,
-        // ordered raygen | miss... | hit... --------------------------------------
+        // Shader binding table: one record per group at a stride of baseAlignment, ordered raygen,
+        // miss..., hit...
         const uint32_t handleSize = device.Desc()->rtShaderGroupHandleSize;
         const uint32_t baseAlign  = device.Desc()->rtShaderGroupBaseAlignment;
         const auto     groupCount = static_cast<uint32_t>(m_groups.size());

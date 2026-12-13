@@ -1,5 +1,5 @@
 /*
- * upload.hpp - CPU asset -> GPU resource bridge.
+ * upload.hpp - upload of CPU assets to GPU resources.
  *
  * UploadMesh interleaves a Mesh's SoA attributes into a single vertex buffer plus
  * an index buffer; UploadTexture stages an uncompressed CPU Texture into a sampled
@@ -22,12 +22,12 @@ namespace vrf
 {
     class RenderDevice;
 
-    // A mesh uploaded into a single interleaved vertex buffer + an index buffer. `layout`
-    // describes that buffer: which attributes it actually carries (in canonical order) and
-    // their formats/offsets/stride. UploadMesh only writes the attributes the source mesh has
-    // (generating tangents when normals+uvs are present but tangents are not), so the layout -
-    // and thus the pipeline vertex attributes and the shader variant (VTX_HAS_*) - is driven by
-    // the mesh, not a fixed vertex struct.
+    // A mesh uploaded into a single interleaved vertex buffer and an index buffer. `layout`
+    // describes the vertex buffer: the attributes it carries, in canonical order, with their
+    // formats, offsets and stride. UploadMesh writes only the attributes the source mesh has,
+    // generating tangents when normals and UVs are present but tangents are not. The layout, and
+    // with it the pipeline vertex attributes and the shader variant (VTX_HAS_*), is therefore
+    // determined by the mesh rather than by a fixed vertex struct.
     struct GpuMesh
     {
         UniqueBuffer    vertexBuffer;
@@ -44,16 +44,17 @@ namespace vrf
         UniqueDescriptor view;
     };
 
-    // rtAccelInput adds VriBufferUsage_AccelerationBuildInput to the vertex + index buffers so the
-    // mesh can back a ray-tracing BLAS (Blas::Create). Requires a device with ray query / ray tracing.
+    // rtAccelInput adds VriBufferUsage_AccelerationBuildInput to the vertex and index buffers so
+    // that the mesh can back a ray-tracing BLAS (Blas::Create). Requires a device with ray query or
+    // ray tracing.
     [[nodiscard]] Expected<GpuMesh> UploadMesh(RenderDevice& device, const Mesh& mesh, bool rtAccelInput = false);
-    // extraUsage is ORed into the created texture's usage - e.g.
-    // VriTextureUsage_ConcurrentQueues for sampled assets a compute-queue pass also reads.
+    // extraUsage is ORed into the usage of the created texture, for example
+    // VriTextureUsage_ConcurrentQueues for sampled assets that a compute-queue pass also reads.
     [[nodiscard]] Expected<GpuTexture>
     UploadTexture(RenderDevice& device, const Texture& texture, VriTextureUsageFlags extraUsage = 0);
 
-    // Record one-shot GPU work into a transient command buffer, submit, and wait. The public
-    // form of the internal staging-submit used by UploadMesh/UploadTexture; handy for building
-    // acceleration structures or other one-time device work outside a frame loop.
+    // Record one-shot GPU work into a transient command buffer, submit and wait. This is the
+    // staging submit used by UploadMesh and UploadTexture; it also serves for building acceleration
+    // structures and other one-time device work outside a frame loop.
     void ImmediateSubmit(RenderDevice& device, const std::function<void(VriCommandBuffer*)>& record);
 } // namespace vrf

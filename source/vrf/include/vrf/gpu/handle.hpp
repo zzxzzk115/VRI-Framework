@@ -1,15 +1,14 @@
 /*
  * handle.hpp - move-only RAII ownership for raw VRI resource handles.
  *
- * VRI hands back raw pointers (VriBuffer, VriTexture, VriPipeline, ...) that the owner must
- * Destroy() by hand - the one lifetime model in vrf that is not RAII (builder outputs, GpuMesh,
- * GpuTexture). Unique<T> wraps such a handle with the matching core-interface destroy call, so
- * ownership is uniform: it frees on scope exit, moves transfer it, and it converts implicitly to
- * the raw T* for passing straight into VRI calls.
+ * VRI returns raw pointers (VriBuffer, VriTexture, VriPipeline, ...), for example from the
+ * builders, that the owner must destroy explicitly. Unique<T> pairs such a handle with the matching
+ * destroy call of the core interface: it frees the handle on scope exit, transfers it on move, and
+ * converts implicitly to the raw T* so that it can be passed directly to VRI calls.
  *
  *   vrf::UniqueBuffer buf {device, *BufferBuilder{}...Build(device)};
  *   core.CmdSetVertexBuffers(cmd, 0, 1, &*buf, ...);   // implicit operator T*
- *   // freed automatically; no buf.Destroy(device)
+ *   // freed at scope exit
  */
 #pragma once
 
@@ -22,7 +21,7 @@
 
 namespace vrf
 {
-    // How each VRI handle type is destroyed (all via the device's core interface table).
+    // How each VRI handle type is destroyed; all go through the device's core interface table.
     template<class T>
     struct VriResourceTraits;
 
@@ -88,7 +87,7 @@ namespace vrf
         [[nodiscard]] operator T*() const noexcept { return m_handle; } // NOLINT: implicit for VRI calls
         [[nodiscard]] explicit operator bool() const noexcept { return m_handle != nullptr; }
 
-        // Relinquish ownership (caller now frees it).
+        // Relinquish ownership; the caller becomes responsible for destruction.
         [[nodiscard]] T* release() noexcept { return std::exchange(m_handle, nullptr); }
 
         void reset() noexcept
@@ -107,7 +106,7 @@ namespace vrf
 
     using UniqueBuffer         = Unique<rhi::Buffer>;
     using UniqueTexture        = Unique<rhi::Texture>;
-    using UniqueDescriptor     = Unique<rhi::Descriptor>; // views + samplers
+    using UniqueDescriptor     = Unique<rhi::Descriptor>; // views and samplers
     using UniquePipeline       = Unique<rhi::Pipeline>;
     using UniquePipelineLayout = Unique<rhi::PipelineLayout>;
     using UniqueDescriptorPool = Unique<rhi::DescriptorPool>;

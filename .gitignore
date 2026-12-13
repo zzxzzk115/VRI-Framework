@@ -23,9 +23,9 @@ CMakeLists.txt
 vs20*/
 vsxmake*/
 
-# clangd: the root .clangd is generated (the clangd.config rule copies it from
-# .clangd.win/.clangd.nowin).
+# The root .clangd is generated: the clangd.config rule copies it from .clangd.win or
+# .clangd.nowin.
 /.clangd
 
-# Repo-local clang-format provisioned by scripts/setup-hooks (pinned to CI's 20.1.0).
+# Repository-local clang-format installed by scripts/setup-hooks, pinned to the CI version 20.1.0.
 scripts/.cf-venv/

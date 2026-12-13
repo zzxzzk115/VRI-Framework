@@ -1,20 +1,18 @@
 /*
  * rhi.hpp - vrf::rhi handle aliases: the one adaptation point for VRI's C-ABI handle types.
  *
- * VRI hands ownership back as raw pointers to opaque handle types (VriBuffer, VriTexture, ...).
- * Those spellings currently appear directly across the framework's public headers, so a rename or
- * re-namespacing on the VRI side - the kind of churn the RHI is still going through - would ripple
- * across all of them. This header re-exports the handle set under stable vrf::rhi:: aliases so that,
- * going forward, code can name vrf::rhi::Buffer and only THIS file has to track VRI's spelling.
+ * VRI returns ownership as raw pointers to opaque handle types (VriBuffer, VriTexture, ...). These
+ * names appear directly in the framework's public headers, so a rename or a change of namespace on
+ * the VRI side would affect all of them. This header re-exports the handle set under vrf::rhi::
+ * aliases, so that code can name vrf::rhi::Buffer and only this file tracks VRI's spelling.
  *
- * The aliases are exact `using` typedefs - vrf::rhi::Buffer *is* ::VriBuffer - so the two names are
- * fully interchangeable: a raw VriBuffer* still binds to a vrf::rhi::Buffer* parameter and vice
- * versa. Adopting an alias is a behaviour-preserving no-op, which is what lets existing headers keep
- * their direct Vri* references untouched while new code prefers the aliases.
+ * The aliases are plain `using` declarations: vrf::rhi::Buffer is ::VriBuffer, and the two names
+ * are interchangeable. A raw VriBuffer* binds to a vrf::rhi::Buffer* parameter and vice versa, so
+ * existing headers can keep their direct Vri* references while new code uses the aliases.
  *
- * Only the opaque handles are aliased here. Enums, descriptor/pipeline *Desc structs and VriResult
- * are intentionally left with their VRI spelling: they are consumed through their enumerators / by
- * value and vrf mirrors several of them 1:1 on purpose (see core/result.hpp).
+ * Only the opaque handles are aliased. Enums, the descriptor and pipeline *Desc structs and
+ * VriResult keep their VRI spelling: they are used through their enumerators or by value, and vrf
+ * mirrors several of them one to one (see core/result.hpp).
  */
 #pragma once
 

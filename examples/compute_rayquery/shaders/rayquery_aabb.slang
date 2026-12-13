@@ -1,7 +1,7 @@
 // Procedural AABB ray query: a BLAS of one AABB containing a unit sphere. The
-// ray query reports the box as a PROCEDURAL candidate; the shader does the
-// ray-sphere test and commits the hit. Validates VRI's new AABB acceleration-
-// structure geometry + inline procedural intersection on both backends.
+// ray query reports the box as a procedural candidate; the shader performs the
+// ray-sphere test and commits the hit. Covers VRI's AABB acceleration-structure
+// geometry and inline procedural intersection on both backends.
 import vsh;
 
 [[vk::binding(0, 0)]] RaytracingAccelerationStructure uScene;

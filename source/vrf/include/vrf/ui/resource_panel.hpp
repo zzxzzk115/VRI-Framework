@@ -1,14 +1,14 @@
 /*
- * resource_panel.hpp - what the device owns, and what each object cost.
+ * resource_panel.hpp - the objects the device owns and the memory each one uses.
  *
- * The driver's budget query says how much VRAM is in use. It never says what is using it, and on a
- * card where the working set is near the budget that is the only question worth asking: going over
- * makes the driver demote device-local memory to host, and the passes that read the demoted
- * allocation collapse while everything else looks fine. A per-zone timing table sends you looking
- * in the pipeline for something that is not there.
+ * The driver's budget query reports how much VRAM is in use but not which objects use it.
+ * That breakdown matters when the working set is near the budget: once it is exceeded the
+ * driver demotes device-local memory to host memory, and only the passes that read the
+ * demoted allocation slow down. A per-zone timing table then points at the pipeline,
+ * where there is no fault to find.
  *
- * Reads VriCoreInterface::EnumerateObjects, so it shows the same thing on every backend. Names come
- * from SetDebugName; unnamed objects group under their type.
+ * Reads VriCoreInterface::EnumerateObjects, so the output is the same on every backend.
+ * Names come from SetDebugName; unnamed objects group under their type.
  */
 #pragma once
 
@@ -30,8 +30,8 @@ namespace vrf::ui
     class ResourcePanel
     {
     public:
-        // Re-reads the device's object list. Snapshotting takes the device's lock and copies, so
-        // this is not free - the panel refreshes on an interval rather than every frame.
+        // Re-reads the device's object list. A snapshot takes the device's lock and copies the
+        // list, so the panel refreshes on an interval rather than every frame.
         void Update(RenderDevice& device, float deltaSeconds);
 
         // Draws inside the caller's window; no Begin/End of its own, like ProfilerPanel.
@@ -47,8 +47,8 @@ namespace vrf::ui
             VriObjectType type {VriObjectType_Unknown};
             uint64_t      bytes {0};
             uint32_t      count {1};
-            // Populated only when a group holds exactly one object, so a single texture can show
-            // its dimensions without a group of forty pretending to share them.
+            // Populated only when a group holds exactly one object, so that a single texture can
+            // show its dimensions while a multi-object group shows none.
             uint32_t  width {0}, height {0}, mipNum {0}, layerNum {0};
             VriFormat format {VriFormat_Unknown};
         };

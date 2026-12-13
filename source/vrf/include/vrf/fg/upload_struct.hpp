@@ -1,8 +1,8 @@
 /*
  * upload_struct.hpp - one-shot upload of a CPU struct into a transient buffer,
- * as its own framegraph pass. Uniform buffers live host-visible under vrf::fg,
- * so the "upload" is a map-write at pass execution (ordered before any
- * consuming pass by graph dependency).
+ * as its own frame graph pass. Uniform buffers are host-visible under vrf::fg,
+ * so the upload is a map-write at pass execution, ordered before any consuming
+ * pass by graph dependency.
  */
 #pragma once
 

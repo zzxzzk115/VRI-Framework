@@ -2,10 +2,10 @@
 //  - vertexMain: one instanced quad per splat (the default path).
 //  - meshMain:   a mesh shader expanding kMeshGroup sorted splats into quads.
 // Both project each splat to its screen-space 2D covariance ellipse, gaussian-
-// weighted and premultiplied over-blended back-to-front (the host sorts). The mesh
-// and vertex entries share projectSplat/emitCorner and coexist in this one module -
+// weighted and premultiplied over-blended back to front (the host sorts). The mesh
+// and vertex entries share projectSplat/emitCorner and coexist in this module;
 // vshaderc emits a separate SPIR-V per entry, so the mesh OutputTrianglesEXT mode is
-// preserved (no need to split the mesh stage into its own file).
+// preserved without splitting the mesh stage into its own file.
 import vsh;
 
 static const float kSplatExtentStdDev = 2.8284271247461903; // ~2*sqrt(2)
@@ -288,7 +288,7 @@ void meshMain(uint gtid: SV_GroupThreadID,
     [[unroll]] for (uint c = 0; c < 4; ++c)
         verts[v0 + c] = q.visible ? emitCorner(q, c) : clipped;
 
-    // Two triangles over the 4 corners (0,1,2)(2,1,3) - matches the strip winding.
+    // Two triangles over the 4 corners (0,1,2)(2,1,3), matching the strip winding.
     const uint p0 = gtid * 2;
     tris[p0 + 0]  = uint3(v0 + 0, v0 + 1, v0 + 2);
     tris[p0 + 1]  = uint3(v0 + 2, v0 + 1, v0 + 3);

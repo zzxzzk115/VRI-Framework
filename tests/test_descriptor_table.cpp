@@ -9,11 +9,12 @@
 #include <vrf/gpu/render_device.hpp>
 #include <vrf/gpu/upload.hpp>
 
-// Exercises the DescriptorTable capability against a real device (skips without one). Both local
-// backends report hasBindless=false, so this drives the FIXED-array FALLBACK path end-to-end:
-// create pool + set + minimal layout, populate with real texture views, Commit (UpdateDescriptorRanges),
-// and confirm no validation errors. On a bindless-capable device the same calls take the runtime-array
-// path (IsBindless()==true); the shader-indexed-render verification of that path needs such hardware.
+// Exercises DescriptorTable against a real device and skips without one. A backend that reports
+// hasBindless=false takes the fixed-array fallback path: create the pool, the set and a minimal
+// layout, populate the table with texture views, Commit (UpdateDescriptorRanges) and check that
+// no validation error is raised. On a bindless-capable device the same calls take the
+// runtime-array path (IsBindless()==true); verifying that path with a shader-indexed render
+// requires such hardware.
 namespace
 {
     vrf::GpuTexture MakeSolid(vrf::RenderDevice& device, const uint8_t rgba[4])
@@ -68,14 +69,14 @@ TEST_CASE("DescriptorTable: fixed-fallback populate/commit (skips without a devi
     CHECK(table->DescriptorSet() != nullptr);
     CHECK(table->IsBindless() == (device->Desc()->hasBindless == VRI_TRUE));
 
-    // Populate a few entries (rest fall back to white), then flush.
+    // Populate a few entries; the remaining ones fall back to white. Then flush.
     CHECK(table->Add(red.view.get()) == 0);
     CHECK(table->Add(green.view.get()) == 1);
     table->Write(10, red.view.get());
     table->Commit();
     CHECK(table->Count() == 11);
 
-    // A second commit with more entries must also validate clean (re-update path).
+    // A second commit with more entries exercises the re-update path and must also pass validation.
     table->Write(63, green.view.get());
     table->Commit();
 

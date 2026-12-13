@@ -1,66 +1,60 @@
 # Profiling and benchmarking in vrf
 
-## Decision: GPU cost is measured with VRI's built-in profiler
+## GPU cost is measured with VRI's built-in profiler
 
-All benchmark numbers go through **`vrf::GpuProfiler`** (`vrf/gpu/gpu_profiler.hpp`), which sits on
-VRI timestamp queries (`vri_ext_query.h`). The older route — libvultra plus Tracy — is gone with
-libvultra and should not be reintroduced or referenced in new work.
+All benchmark numbers go through `vrf::GpuProfiler` (`vrf/gpu/gpu_profiler.hpp`), which is built on
+VRI timestamp queries (`vri_ext_query.h`). vrf has no profiling path through libvultra and Tracy,
+and new work should not add or reference one.
 
-**One distinction worth keeping straight, because "Tracy is dead" is too strong.** vrf still contains
-Tracy, but only as the *optional CPU-side* zone macro in `vrf/core/profiling.hpp`: `VRF_ZONE("name")`
-compiles to nothing unless `vrf_with_tracy` / `VRF_WITH_TRACY` is enabled, which it is not by default.
-That is a **CPU timeline** tool and it is complementary to `GpuProfiler`, not superseded by it. Do not
-remove `VRF_ZONE` on the strength of this decision; what is retired is libvultra's profiling path, not
-CPU zones as a concept.
+vrf contains Tracy only as the optional CPU-side zone macro in `vrf/core/profiling.hpp`:
+`VRF_ZONE("name")` compiles to nothing unless `vrf_with_tracy` / `VRF_WITH_TRACY` is enabled, which
+it is not by default. This is a CPU timeline tool. It complements `GpuProfiler` and is not replaced
+by it, so `VRF_ZONE` stays.
 
-So the two axes are:
+The two axes are:
 
 | Axis | Tool | Measures |
 | --- | --- | --- |
 | GPU | `vrf::GpuProfiler`, `VRF_GPU_ZONE` | timestamp deltas on the device, nestable, results lag by `framesInFlight` |
 | CPU | `VRF_ZONE` (opt-in Tracy) | wall time on the host: graph compile, pass setup, submission |
 
-Never mix them into one number. Pass *setup* (the framegraph builder lambda) is CPU-only work that
-runs at graph-compile time; charging it to a GPU figure would be meaningless.
+The two must not be combined into one number. Pass setup (the frame graph builder lambda) is
+CPU-only work that runs at graph-compile time and does not belong in a GPU figure.
 
-`GpuProfiler` already handles the parts that are easy to get wrong: it resolves results only after
-the frame slot's fence (which `FrameStream::Begin` has already waited on, so it adds no sync), and it
-degrades to a no-op with `Enabled() == false` on devices without timestamp queries, so callers never
-branch.
+`GpuProfiler` resolves results only after the frame slot's fence, which `FrameStream::Begin` has
+already waited on, so it adds no synchronization. On devices without timestamp queries it becomes a
+no-op with `Enabled() == false`, so callers need no branch.
 
-## Proposed: automatic pass instrumentation + a profiler panel
+## Proposed: automatic pass instrumentation and a profiler panel
 
-Today each call site must wrap its own work in `VRF_GPU_ZONE`. Every framegraph pass already carries
-a name (`addCallbackPass<T>("GBufferPass", ...)`), so the executor can open a GPU zone around each
-pass's execute callback automatically and the UI layer can render `GpuProfiler::Results()` — already
-ordered and carrying `depth` — as a collapsible tree with no per-pass code at all.
+Each call site currently wraps its own work in `VRF_GPU_ZONE`. Every frame graph pass carries a name
+(`addCallbackPass<T>("GBufferPass", ...)`), so the executor can open a GPU zone around each pass's
+execute callback automatically, and the UI layer can render `GpuProfiler::Results()`, which is
+ordered and carries `depth`, as a collapsible tree without per-pass code.
 
-**The reason to prefer automatic over opt-in is not convenience, it is completeness.** Hand-placed
-zones measure what someone remembered to instrument. A pass that was never wrapped reads as free, and
-the passes most likely to go un-instrumented are exactly the cheap-looking ones added late — barriers,
-clears, resolves. A cost that hides is worse than a cost that is large.
+Automatic instrumentation is preferred over opt-in zones for completeness. Hand-placed zones measure
+only what was instrumented. A pass without a zone appears to cost nothing, and the passes most likely
+to lack one are the small ones: barriers, clears and resolves.
 
 ### Draw-call-only vs pass-inclusive timing
 
-The open question was whether to time only the draw/dispatch rather than the whole pass. **Do both,
-nested, with pass-inclusive as the default.** `GpuProfiler` already supports nesting, so an outer zone
-per pass and an inner zone around just the draw costs one extra timestamp pair and answers both
-questions:
+Both the draw or dispatch alone and the whole pass are timed, nested, with pass-inclusive timing as
+the default. `GpuProfiler` supports nesting, so an outer zone per pass and an inner zone around the
+draw cost one extra timestamp pair:
 
-- **Inclusive (outer)** is the number that decides "is the frame faster". It captures layout
-  transitions, clears, descriptor writes and barrier stalls — real GPU time that a draw-only figure
-  omits.
-- **Draw-only (inner)** is the number you want when optimising one shader, where surrounding overhead
-  is noise.
+- **Inclusive (outer)** decides whether the frame is faster. It includes layout transitions, clears,
+  descriptor writes and barrier stalls, which are GPU time that a draw-only figure omits.
+- **Draw-only (inner)** is the figure for optimising one shader, where the surrounding overhead is
+  noise.
 
-Reporting only draw-only time is actively dangerous for a comparison between two *pipeline shapes*
-rather than two shaders. A design that replaces one expensive dispatch with nine cheap barrier- and
-clear-heavy passes can show a lower total draw time while making the frame slower. The sum of
-inclusive per-pass time across the whole chain, boundary to boundary, is what must decide such a
-comparison — not the ray dispatch alone.
+Reporting only draw-only time is misleading when two pipeline shapes are compared and not two
+shaders. A design that replaces one expensive dispatch with nine cheap passes that are heavy in
+barriers and clears can show a lower total draw time while making the frame slower. Such a comparison
+is decided by the sum of inclusive per-pass time across the whole chain, boundary to boundary, and
+not by the ray dispatch alone.
 
-That case is not hypothetical: it is exactly the sparse/temporal ray-tracing comparison this framework
-is being used for, where the requirement is that the sparse path beat the dense one end to end.
+This applies to the comparison of sparse or temporal ray tracing against a dense baseline, where the
+sparse path has to be faster end to end.
 
 ### Sketch
 
@@ -76,14 +70,14 @@ for (const auto& zone : profiler.Results())           // record order, `depth` g
     DrawRow(zone.depth, zone.name, zone.milliseconds);
 ```
 
-Watch `maxZonesPerFrame` (default 64) when instrumenting every pass — a real frame graph can exceed
-it, and zones past the cap are dropped, which would silently under-report. Size it from the pass count
-and surface an overflow rather than truncating quietly.
+`maxZonesPerFrame` (default 64) limits the zones recorded per frame. A frame graph can exceed it
+when every pass is instrumented, and zones past the cap are dropped, which under-reports the total.
+Size it from the pass count and report an overflow.
 
 ## Image quality metrics
 
-Performance is only half of a research claim; see `vrf/research/image_metrics.hpp` for RMSE, PSNR,
-SSIM and MAE against a reference image. Differing-pixel counts cannot support a "visually lossless"
-claim — the threshold is arbitrary and the answer is "did anything change", not "does it look the
-same". Compare at **native resolution**: a UI-composited or rescaled capture measures the resampler
-alongside the renderer, and that error can exceed the difference under test.
+`vrf/research/image_metrics.hpp` provides RMSE, PSNR, SSIM and MAE against a reference image. A
+count of differing pixels cannot support a claim of visual losslessness: its threshold is arbitrary,
+and it reports whether anything changed, not whether the images look the same. Compare at native
+resolution: a UI-composited or rescaled capture measures the resampler together with the renderer,
+and that error can exceed the difference under test.

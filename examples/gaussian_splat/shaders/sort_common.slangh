@@ -1,8 +1,8 @@
-// Shared bindings + helpers for the GPU splat depth sort (a single-pass counting
-// sort over 16-bit quantized view depth, 65536 buckets). #included by the six
-// per-stage entry-point shaders (clear/histogram/scanLocal/scanBlocks/
-// buildOffset/scatter) - each stage is its own .slang file because the shader
-// library keys entry points by (file, stage), so same-stage entries must not
+// Shared bindings and helpers for the GPU splat depth sort (a single-pass counting
+// sort over 16-bit quantized view depth, 65536 buckets). Included by the six
+// per-stage entry-point shaders (clear, histogram, scanLocal, scanBlocks,
+// buildOffset, scatter). Each stage has its own .slang file because the shader
+// library keys entry points by (file, stage), so entries of the same stage cannot
 // share a file.
 #pragma once
 import vsh;
@@ -40,7 +40,7 @@ struct Splat
     float  pad1;
 };
 [[vk::binding(0, 0)]] StructuredBuffer<Splat> uSplats;
-[[vk::binding(1, 0)]] RWStructuredBuffer<uint> uHisto;       // [65536] counts -> exclusive local scan
+[[vk::binding(1, 0)]] RWStructuredBuffer<uint> uHisto;       // [65536] counts, later exclusive scan
 [[vk::binding(2, 0)]] RWStructuredBuffer<uint> uBlockSum;    // [256]
 [[vk::binding(3, 0)]] RWStructuredBuffer<uint> uBlockOffset; // [256]
 [[vk::binding(4, 0)]] RWStructuredBuffer<uint> uOffset;      // [65536] final exclusive offsets
@@ -51,12 +51,12 @@ struct Splat
 uint depthBucket(uint i)
 {
     const float3 p = uSplats[i].position;
-    // Layout-safe view-space z: mul() applies the matrix regardless of the
-    // matrix memory layout (manual m[row].z indexing would pick the wrong axis).
+    // View-space z through mul(), which is independent of the matrix memory layout;
+    // manual m[row].z indexing depends on it.
     const float viewZ = mul(uP.view, float4(p, 1.0)).z;
     const float dist  = -viewZ; // looking down -z: larger = farther
     const float  t     = saturate((dist - uP.nearZ) / max(uP.farZ - uP.nearZ, 1e-6));
-    // Far (t=1) -> bucket 0 so ascending bucket order is back-to-front.
+    // Far (t = 1) maps to bucket 0, so ascending bucket order is back to front.
     return uint(clamp((1.0 - t) * float(kBuckets - 1), 0.0, float(kBuckets - 1)));
 }
 

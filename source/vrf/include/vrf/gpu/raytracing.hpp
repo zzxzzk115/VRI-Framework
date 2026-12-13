@@ -1,11 +1,10 @@
 /*
- * raytracing.hpp - acceleration structures + ray-tracing pipeline over VRI's
- * ray tracing extension (vri_ext_raytracing.h).
+ * raytracing.hpp - acceleration structures and ray-tracing pipeline over VRI's ray tracing
+ * extension (vri_ext_raytracing.h).
  *
- * Gate on VriDeviceDesc::hasRayTracing and request VriFeature_RayTracing at
- * device creation. Blas/Tlas split creation (sizing) from CmdBuild (recording),
- * so a TLAS can be rebuilt per frame for dynamic scenes; the pipeline builder
- * owns the shader binding table.
+ * Requires VriDeviceDesc::hasRayTracing and VriFeature_RayTracing requested at device creation.
+ * Blas and Tlas separate creation (sizing) from CmdBuild (recording), so a TLAS can be rebuilt
+ * every frame for dynamic scenes. The pipeline builder owns the shader binding table.
  */
 #pragma once
 
@@ -44,7 +43,7 @@ namespace vrf
         uint32_t sbtOffsetAndFlags {0};
         uint64_t blasReference {0};
 
-        // From a column-major glm transform + a BLAS device address.
+        // Build a record from a column-major glm transform and a BLAS device address.
         [[nodiscard]] static AsInstance Make(const Mat4& transform,
                                              uint64_t    blasAddress,
                                              uint32_t    instanceId = 0,
@@ -63,17 +62,17 @@ namespace vrf
         Blas(Blas&& other) noexcept;
         Blas& operator=(Blas&& other) noexcept;
 
-        // Size an AS for the given triangle geometries (buffers must carry
-        // VriBufferUsage_AccelerationBuildInput). Record the build with CmdBuild.
+        // Size an acceleration structure for the given triangle geometries. The buffers must carry
+        // VriBufferUsage_AccelerationBuildInput. The build is recorded with CmdBuild.
         [[nodiscard]] static Expected<Blas>
         Create(RenderDevice&,
                std::vector<VriAsTrianglesDesc>    geometries,
                VriAsGeometryFlags                 geometryFlags = VriAsGeometry_Opaque,
                VriAccelerationStructureBuildFlags buildFlags    = VriAccelerationStructureBuild_PreferFastTrace);
 
-        // Size an AS for procedural AABB geometry (custom intersection - spheres,
-        // gaussian splats). The intersection / ray-query shader tests inside each
-        // box. Buffers must carry VriBufferUsage_AccelerationBuildInput.
+        // Size an acceleration structure for procedural AABB geometry with custom intersection
+        // (spheres, Gaussian splats). The intersection or ray-query shader tests inside each box.
+        // The buffers must carry VriBufferUsage_AccelerationBuildInput.
         [[nodiscard]] static Expected<Blas>
         CreateAabbs(RenderDevice&,
                     std::vector<VriAsAabbsDesc>        geometries,
@@ -82,22 +81,22 @@ namespace vrf
 
         void CmdBuild(VriCommandBuffer*);
 
-        // Free the one-shot build scratch, which CreateAccelerationStructure allocates up front
-        // and otherwise holds for the object's whole life. It is not small - a 462-geometry BLAS
-        // over 8.5 M vertices measured 999.7 MB of structure against 735.1 MB of scratch - and a
-        // static scene builds once. ONLY after the submission carrying CmdBuild has completed;
-        // after it the structure traces as before but can no longer be rebuilt.
+        // Free the build scratch buffer, which CreateAccelerationStructure allocates up front and
+        // otherwise holds for the lifetime of the object. The scratch buffer can be of the same
+        // order of size as the structure itself, and a static scene builds once. Valid only after
+        // the submission carrying CmdBuild has completed. Afterwards the structure can be traced
+        // but not rebuilt.
         void ReleaseBuildScratch();
 
-        // Shrink a BUILT structure to the size it actually needs. A builder sizes conservatively
-        // from the geometry counts; the real figure is only known once the tree exists, and on a
-        // large static scene the difference is hundreds of megabytes.
+        // Shrink a built structure to the size it needs. The builder sizes conservatively from the
+        // geometry counts; the exact size is known only once the tree exists, and the difference
+        // can be large for a big static scene.
         //
-        // Requires the build to have used VriAccelerationStructureBuild_AllowCompaction. Runs its
-        // own submits and waits on them, so this belongs at load time, not in a frame. On success
-        // the handle is REPLACED - anything holding the old device address (a TLAS instance
-        // record) must be rebuilt or built after this - and the result carries no build scratch,
-        // so it can be traced but not rebuilt.
+        // Requires a build with VriAccelerationStructureBuild_AllowCompaction. Compact() runs its
+        // own submissions and waits on them, so it belongs at load time rather than in a frame. On
+        // success the handle is replaced: anything holding the old device address, such as a TLAS
+        // instance record, must be rebuilt or built afterwards. The result carries no build
+        // scratch, so it can be traced but not rebuilt.
         [[nodiscard]] Expected<void> Compact(RenderDevice&);
 
         [[nodiscard]] uint64_t                  DeviceAddress() const;
@@ -125,27 +124,27 @@ namespace vrf
         Tlas(Tlas&& other) noexcept;
         Tlas& operator=(Tlas&& other) noexcept;
 
-        // Sized for up to maxInstances; owns a host-visible instance buffer so
-        // SetInstances + CmdBuild can run every frame.
+        // Sized for up to maxInstances. Owns a host-visible instance buffer so that SetInstances
+        // and CmdBuild can run every frame.
         [[nodiscard]] static Expected<Tlas>
         Create(RenderDevice&,
                uint32_t                           maxInstances,
                VriAccelerationStructureBuildFlags buildFlags = VriAccelerationStructureBuild_PreferFastTrace);
 
-        // Map-write the instance records (count <= maxInstances).
+        // Write the instance records through a mapping (count <= maxInstances).
         void SetInstances(const AsInstance* instances, uint32_t count);
 
         void CmdBuild(VriCommandBuffer*);
 
-        // Free the one-shot build scratch, which CreateAccelerationStructure allocates up front
-        // and otherwise holds for the object's whole life. It is not small - a 462-geometry BLAS
-        // over 8.5 M vertices measured 999.7 MB of structure against 735.1 MB of scratch - and a
-        // static scene builds once. ONLY after the submission carrying CmdBuild has completed;
-        // after it the structure traces as before but can no longer be rebuilt.
+        // Free the build scratch buffer, which CreateAccelerationStructure allocates up front and
+        // otherwise holds for the lifetime of the object. The scratch buffer can be of the same
+        // order of size as the structure itself, and a static scene builds once. Valid only after
+        // the submission carrying CmdBuild has completed. Afterwards the structure can be traced
+        // but not rebuilt.
         void ReleaseBuildScratch();
 
-        // Descriptor for binding (VriDescriptorType_AccelerationStructure);
-        // cached, destroyed with the Tlas.
+        // Descriptor for binding (VriDescriptorType_AccelerationStructure). It is cached and
+        // destroyed with the Tlas.
         [[nodiscard]] VriDescriptor* Descriptor();
 
         [[nodiscard]] VriAccelerationStructure* Handle() const noexcept { return m_as; }
@@ -165,8 +164,8 @@ namespace vrf
         VriAccelerationStructureDesc m_desc {};
     };
 
-    // A ray-tracing pipeline + its shader binding table, dispatchable with
-    // CmdTraceRays. Build via RayTracingPipelineBuilder.
+    // A ray-tracing pipeline and its shader binding table, dispatched with CmdTraceRays. Built with
+    // RayTracingPipelineBuilder.
     class RayTracingPipeline
     {
     public:

@@ -1,5 +1,5 @@
 // Deferred lighting: fullscreen triangle sampling the gbuffer, one directional
-// light + flat ambient, written to an HDR scene-color target.
+// light and flat ambient, written to an HDR scene-color target.
 import vsh;
 
 [[vk::binding(0, 0)]] Texture2D uAlbedo;

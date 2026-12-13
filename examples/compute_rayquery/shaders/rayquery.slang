@@ -1,7 +1,7 @@
-// Inline ray tracing (RayQuery) validation - the compute counterpart to
-// rt_triangle. Traces one orthographic ray per grid cell against a 1-triangle
-// TLAS and writes the hit distance; no RT pipeline / SBT, so it runs on any
-// backend that reports hasRayQuery (incl. Metal, which has no DXR-style SBT).
+// Inline ray tracing (RayQuery) validation, the compute counterpart to
+// rt_triangle. Traces one orthographic ray per grid cell against a one-triangle
+// TLAS and writes the hit distance. No ray-tracing pipeline or SBT is needed, so
+// it runs on any backend that reports hasRayQuery (including Metal, which has no SBT).
 import vsh;
 
 [[vk::binding(0, 0)]] RaytracingAccelerationStructure uScene;

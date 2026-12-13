@@ -1,14 +1,14 @@
 /*
  * render_context.hpp - per-frame execution context passed as `ctx` through the
- * framegraph's execute callbacks.
+ * frame graph's execute callbacks.
  *
  * Collects the state that preRead/preWrite hooks declare (attachments into
  * framebufferInfo, shader bindings into resourceSet), and turns it into VRI
  * calls at pass execution: beginRendering() opens dynamic rendering from the
- * gathered attachments, bindDescriptorSets() allocates+writes descriptor sets
+ * gathered attachments, bindDescriptorSets() allocates and writes descriptor sets
  * from the gathered bindings against a pipeline's layout.
  *
- * VRI needs the descriptor-set *layout* (register spaces + ranges) to allocate
+ * VRI needs the descriptor set layout (register spaces and ranges) to allocate
  * sets, so pipelines travel with their layout description as a PassPipeline.
  */
 #pragma once
@@ -200,9 +200,9 @@ namespace vrf::fg
         // resourceSet. Clears the consumed bindings.
         void BindPipeline(const PassPipeline&);
 
-        // Allocate/write/bind ONE register space from resourceSet, leaving the
-        // declarations intact - for passes that rebind a material set per draw
-        // while a shared set (camera) stays bound. Pipeline+layout must already
+        // Allocate, write and bind a single register space from resourceSet, leaving the
+        // declarations intact. Intended for passes that rebind a material set per draw
+        // while a shared set (camera) stays bound. The pipeline and layout must already
         // be set on the command buffer.
         void BindSingleDescriptorSet(const PassPipeline&, uint32_t registerSpace);
 

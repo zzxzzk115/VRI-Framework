@@ -13,14 +13,15 @@
 #include "asset/derived_cache.hpp"
 #include "vrf/core/log.hpp"
 
-// The single STB_IMAGE_IMPLEMENTATION lives in image_loader.cpp; here we tell
-// tinygltf not to include stb_image itself but still use it (we provide the
-// declarations), so there is exactly one stb implementation in the library.
+// The single STB_IMAGE_IMPLEMENTATION is in image_loader.cpp. tinygltf is configured not to
+// include stb_image itself but still to use it through the declarations included here, so
+// the library contains exactly one stb implementation.
 #define TINYGLTF_IMPLEMENTATION
 #define TINYGLTF_NO_STB_IMAGE_WRITE
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE
 #if defined(VRF_ENABLE_DRACO)
-// tinygltf decodes KHR_draco_mesh_compression into normal accessors when this is set + draco linked.
+// With this macro defined and Draco linked, tinygltf decodes KHR_draco_mesh_compression
+// into ordinary accessors.
 #define TINYGLTF_ENABLE_DRACO
 #endif
 #include <stb_image.h>
@@ -31,13 +32,12 @@ namespace vrf
     namespace
     {
         // Box-filter a mip-0 RGBA8 image (in `tex.data`) into a full mip chain, rewriting
-        // `tex.data`/`subresources`/`mipLevels` in place. glTF PNG/JPG textures arrive with a
-        // single mip, so minification aliases: the rasterizer and the ray-traced inpaint then
-        // sample different texels of a high-frequency texture at distance and diverge. A shared
-        // mip chain gives both paths a stable, averaged minification (raster via hardware LOD, RT
-        // via SampleGrad) so a filled hole matches its rasterized neighbours. The 2x2 average is
-        // done on raw bytes (sRGB-unaware, like most engines) - consistency matters more than the
-        // small gamma error, and both passes use the identical mips.
+        // `tex.data`, `subresources` and `mipLevels` in place. glTF PNG/JPG textures arrive with a
+        // single mip level, so minification aliases, and a rasterizer and a ray tracer sampling the
+        // same high-frequency texture at distance read different texels. A shared mip chain gives
+        // both the same averaged minification (hardware LOD for rasterization, SampleGrad for ray
+        // tracing). The 2x2 average is computed on raw bytes without sRGB decoding; both paths use
+        // identical mips, so the small gamma error does not cause a mismatch between them.
         void GenerateMipChain(Texture& tex)
         {
             if (tex.width == 0 || tex.height == 0 || tex.data.empty() || tex.compressed)
@@ -51,7 +51,7 @@ namespace vrf
             std::vector<TextureSubresource> subs;
             out.reserve(tex.data.size() * 4 / 3 + 16);
 
-            // mip 0 (copied verbatim from the incoming image)
+            // Mip level 0 is copied unchanged from the incoming image.
             uint32_t w = tex.width, h = tex.height;
             out.insert(out.end(), tex.data.begin(), tex.data.begin() + static_cast<size_t>(w) * h * 4);
             subs.push_back({0, 0, 0, static_cast<uint64_t>(w) * h * 4, w, h, 0});
@@ -123,15 +123,15 @@ namespace vrf
                         texture.data[i * 4 + 3] = 255;
                     }
                 }
-                // Release tinygltf's decoded copy before allocating mips/encoded data.
+                // Release tinygltf's decoded copy before allocating mips and encoded data.
                 std::vector<unsigned char>().swap(image.image);
-                GenerateMipChain(texture); // shared mip chain -> raster/RT minification match
+                GenerateMipChain(texture); // same mip chain for rasterization and ray tracing
             }
             return texture;
         }
 
         // Read a vertex-attribute accessor into a flat float array; returns the component
-        // count per element (2/3/4). Handles float + normalized integer component types and
+        // count per element (2/3/4). Handles float and normalized integer component types and
         // interleaved byte strides. Sparse accessors are not supported (returns 0).
         int ReadAccessorFloats(const tinygltf::Model& model, int accessorIndex, std::vector<float>& out)
         {
@@ -140,8 +140,8 @@ namespace vrf
                 return 0;
             const tinygltf::Accessor& accessor = model.accessors[accessorIndex];
             const int                 comps    = tinygltf::GetNumComponentsInType(static_cast<uint32_t>(accessor.type));
-            // An accessor with no bufferView (or a sparse one we don't apply) is spec-legal and
-            // reads as zeros - do that instead of indexing bufferViews[-1] (which would crash).
+            // An accessor without a bufferView (or a sparse one, which is not applied) is valid
+            // glTF and reads as zeros; indexing bufferViews[-1] would be out of bounds.
             if (accessor.bufferView < 0 || accessor.bufferView >= static_cast<int>(model.bufferViews.size()))
             {
                 out.assign(accessor.count * static_cast<size_t>(comps), 0.0f);
@@ -157,7 +157,8 @@ namespace vrf
                 static_cast<size_t>(tinygltf::GetComponentSizeInBytes(static_cast<uint32_t>(compType)));
             const size_t stride     = static_cast<size_t>(accessor.ByteStride(view));
             const size_t baseOffset = view.byteOffset + accessor.byteOffset;
-            // Bounds-check the last byte the loop will touch; bail if the accessor overruns the buffer.
+            // Bounds-check the last byte the loop reads; return if the accessor overruns the
+            // buffer.
             if (accessor.count > 0 && stride > 0)
             {
                 const size_t lastByte =
@@ -274,8 +275,8 @@ namespace vrf
             return model.textures[textureIndex].source;
         }
 
-        // A glTF node's LOCAL transform: either an explicit column-major 4x4 matrix, or the
-        // T * R * S composition. (A node has one or the other, never both.)
+        // Local transform of a glTF node: either an explicit column-major 4x4 matrix or the
+        // T * R * S composition. A node has one or the other, never both.
         glm::mat4 NodeLocalMatrix(const tinygltf::Node& node)
         {
             if (node.matrix.size() == 16)
@@ -306,8 +307,8 @@ namespace vrf
         }
 
         // Flatten one glTF extension Value tree into a typed MaterialExtension (lossless for
-        // scalars / vectors / strings / texture refs). A one-level object with an "index" is a
-        // glTF textureInfo -> TextureRef; other nested objects are skipped (rare in materials).
+        // scalars, vectors, strings and texture refs). A one-level object with an "index" is a
+        // glTF textureInfo and becomes a TextureRef; other nested objects are skipped.
         template<class TexRefFn>
         MaterialExtension ParseGltfExtension(const tinygltf::Value& value, TexRefFn&& texRef)
         {
@@ -422,7 +423,7 @@ namespace vrf
                     if (!tinygltf::LoadImageData(image, index, err, warn, width, height, bytes, size, nullptr))
                         return false;
                     // Bake while parsing this image, then release its decoded pixels. Retaining
-                    // every decoded RGBA image until the end can exceed RAM before encoding starts.
+                    // every decoded RGBA image until the end can exhaust memory before encoding.
                     auto texture = TextureFromImage(*image);
                     cache.FinishTexture(key, texture);
                     cache.images[index] = std::move(texture);
@@ -443,10 +444,10 @@ namespace vrf
         out.name = filePath;
 
 #if !defined(VRF_ENABLE_DRACO)
-        // Bail cleanly on required extensions we can't honor (rather than producing garbage).
+        // Fail on required extensions that are not supported instead of producing invalid data.
         // KHR_draco_mesh_compression stores geometry Draco-encoded with no plain bufferView;
-        // decoding needs the Draco library (enable the vrf_loader_draco option to pull it in,
-        // which lets tinygltf decode it into normal accessors transparently).
+        // decoding needs the Draco library (the vrf_loader_draco option enables it, after which
+        // tinygltf decodes the geometry into ordinary accessors).
         for (const std::string& required : model.extensionsRequired)
         {
             if (required == "KHR_draco_mesh_compression")
@@ -476,7 +477,7 @@ namespace vrf
             }
         }
 
-        // ---- materials (routed to the shading model the glTF actually describes) ----
+        // ---- materials (routed to the shading model the glTF describes) ----
         out.materials.reserve(model.materials.size());
         for (const tinygltf::Material& gm : model.materials)
         {
@@ -564,9 +565,9 @@ namespace vrf
                 material.core               = mr;
             }
 
-            // Open, lossless capture of every OTHER glTF extension (KHR clearcoat / transmission
-            // / volume-SSS / sheen / specular / ior / iridescence / anisotropy, or anything the
-            // fast-path core doesn't model). unlit + spec-gloss are already the core variant.
+            // Open, lossless capture of every other glTF extension (KHR clearcoat, transmission,
+            // volume, sheen, specular, ior, iridescence, anisotropy, or anything the core variant
+            // does not model). Unlit and spec-gloss are already represented by the core variant.
             for (const auto& [extName, extValue] : gm.extensions)
             {
                 if (extName == "KHR_materials_unlit" || extName == "KHR_materials_pbrSpecularGlossiness")
@@ -601,16 +602,16 @@ namespace vrf
             out.attributes |= VertexAttribute::Color;
 
         // ---- primitives, baked by node world transform ----
-        // glTF places meshes through the node graph (each node a TRS/matrix, hierarchical), so a
-        // mesh's vertices are in LOCAL space. Bake the node's world transform into them, or every
-        // submesh collapses to its own local origin - multi-node models come apart and a mesh placed
-        // (or scaled) by a node transform, e.g. the Khronos Duck, ends up mislocated. Positions go
-        // through the world matrix; normals/tangents through its normal (inverse-transpose) matrix.
+        // glTF places meshes through the node hierarchy, each node carrying a TRS or matrix
+        // transform, so mesh vertices are in local space. The node's world transform is baked into
+        // them; otherwise every submesh would sit at its own local origin. Positions are
+        // transformed by the world matrix, normals by its inverse transpose and tangents by its
+        // upper 3x3.
         const auto processMesh = [&](int meshIndex, const glm::mat4& world) {
             if (meshIndex < 0 || meshIndex >= static_cast<int>(model.meshes.size()))
                 return;
             const glm::mat3       normalMat = glm::mat3(glm::transpose(glm::inverse(world)));
-            const glm::mat3       linear    = glm::mat3(world); // tangents transform by the plain 3x3
+            const glm::mat3       linear    = glm::mat3(world); // tangents transform by the upper 3x3
             const tinygltf::Mesh& gmesh     = model.meshes[meshIndex];
             for (const tinygltf::Primitive& prim : gmesh.primitives)
             {
@@ -720,7 +721,7 @@ namespace vrf
 
         if (model.nodes.empty())
         {
-            // No scene graph (rare): bake every mesh at identity.
+            // Without nodes, every mesh is baked at identity.
             for (int m = 0; m < static_cast<int>(model.meshes.size()); ++m)
                 processMesh(m, glm::mat4(1.0f));
         }
@@ -755,8 +756,9 @@ namespace vrf
                 const tinygltf::Node& node  = model.nodes[nodeIndex];
                 const glm::mat4       world = parentWorld * NodeLocalMatrix(node);
                 if (node.mesh >= 0)
-                    // A skinned mesh ignores its node transform per spec (joints define it); we don't
-                    // skin, so bake the bind pose at identity rather than double-applying the node.
+                    // Per the glTF specification, a skinned mesh ignores its node transform (the
+                    // joints define its placement). Skinning is not implemented, so the bind pose
+                    // is baked at identity instead of applying the node transform.
                     processMesh(node.mesh, node.skin >= 0 ? glm::mat4(1.0f) : world);
                 for (int child : node.children)
                     stack.emplace_back(child, world);

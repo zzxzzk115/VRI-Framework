@@ -42,8 +42,8 @@ Callers requiring the old whole-mesh behavior can select
 are not automatically migrated or deleted. Changing to the direct encoder bumps
 the full-mesh loader version; the old UASTC bake is not reused as a new bake.
 
-Keeping BC7/mips is deliberate: removing them would put expensive image work
-back into every load. This cache trades some warm-load parsing time for less
+BC7 data and mip levels are kept in the cache because regenerating them would
+add expensive image work to every load. This cache trades some warm-load parsing time for less
 disk space. It does not impose an eviction limit; superseded content keys can
 accumulate until the user clears the cache. Already compressed textures loaded
 through the existing DDS/KTX loaders remain directly uploadable; they do not go

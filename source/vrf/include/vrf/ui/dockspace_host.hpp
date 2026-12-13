@@ -49,7 +49,8 @@ namespace vrf::ui
         };
 
         // buildLayout(dockId, workSize): split `dockId` and DockBuilderDockWindow the app's
-        // windows. Add/SetNodeSize/Finish are handled here; only the splits + docking go in.
+        // windows. Add/SetNodeSize/Finish are handled here; the callback contains only the
+        // splits and the docking.
         using BuildLayout = std::function<void(ImGuiID, ImVec2)>;
 
         void begin(const Desc& desc, const BuildLayout& buildLayout)

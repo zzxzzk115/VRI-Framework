@@ -1,9 +1,9 @@
 /*
- * application.hpp - a window + present loop convenience built on RenderModule.
+ * application.hpp - a window and present loop built on RenderModule.
  *
  * Application owns a vrf::Window and drives a RenderModule's frame loop until the
- * window closes. It is the "just run it" entry point; an engine that already owns
- * its window and loop should embed RenderModule directly instead.
+ * window closes. An engine that already owns its window and loop should embed
+ * RenderModule directly.
  */
 #pragma once
 

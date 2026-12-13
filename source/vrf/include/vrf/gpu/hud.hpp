@@ -1,12 +1,13 @@
 /*
- * hud.hpp - a tiny native in-game UI / HUD renderer (NOT ImGui).
+ * hud.hpp - a small native in-game UI / HUD renderer, independent of ImGui.
  *
- * Immediate-mode, one batch at a time: clear(), add rect()/text() in target-pixel coordinates,
- * upload(), then draw() into any OPEN color pass - the window backbuffer or one layer of a VR
- * stereo eye target (head-locked HUD). Repeat clear/upload/draw for each distinct batch/target in a
- * frame (a small ring of vertex buffers keeps in-flight batches independent). Text is solid colored
- * quads from stb_easy_font (no font atlas/texture), so it's one alpha-blended colored-triangle
- * pipeline, lazily built per color format. The caller supplies the trivial shader SPIR-V.
+ * Immediate mode, one batch at a time: clear(), add rect() and text() in target-pixel coordinates,
+ * upload(), then draw() into any open color pass, such as the window backbuffer or one layer of a
+ * VR stereo eye target (head-locked HUD). The clear/upload/draw sequence is repeated for each batch
+ * or target in a frame; a small ring of vertex buffers keeps in-flight batches independent. Text is
+ * drawn as solid colored quads from stb_easy_font, without a font atlas, so a single alpha-blended
+ * colored-triangle pipeline suffices; it is built lazily per color format. The caller supplies the
+ * shader SPIR-V.
  */
 #pragma once
 
@@ -52,15 +53,15 @@ namespace vrf
 
         [[nodiscard]] explicit operator bool() const noexcept { return m_device != nullptr; }
 
-        // ---- batch (coordinates in target pixels, origin top-left) ----
+        // Batch construction (coordinates in target pixels, origin top-left).
         void                clear() noexcept { m_vertices.clear(); }
         void                rect(float x, float y, float w, float h, const glm::vec4& color);
         void                text(const std::string& str, float x, float y, float scale, const glm::vec4& color);
         [[nodiscard]] float textWidth(const std::string& str, float scale) const;
         [[nodiscard]] float textHeight(float scale) const;
 
-        // A handle to one uploaded batch (so several batches can coexist in a frame - e.g. the
-        // desktop overlay plus a per-eye HUD - each drawn independently).
+        // A handle to one uploaded batch. Several batches can coexist in a frame, for example the
+        // desktop overlay and a per-eye HUD, and each is drawn independently.
         struct Batch
         {
             uint32_t ring {0};
@@ -70,8 +71,8 @@ namespace vrf
         // Stage the current batch into a fresh ring vertex buffer; returns its handle.
         [[nodiscard]] Batch upload();
 
-        // Record `batch` into an OPEN color pass of `targetExtent` and `colorFormat` (pipelines are
-        // cached per format).
+        // Record `batch` into an open color pass of `targetExtent` and `colorFormat`. Pipelines are
+        // cached per format.
         void draw(fg::RenderContext&, Extent2D targetExtent, VriFormat colorFormat, const Batch& batch);
 
     private:
@@ -86,7 +87,7 @@ namespace vrf
 
         RenderDevice*         m_device {nullptr};
         VriPipelineLayout*    m_layout {nullptr};
-        std::vector<uint32_t> m_vsSpirv, m_fsSpirv; // owned copies (caller's may not outlive us)
+        std::vector<uint32_t> m_vsSpirv, m_fsSpirv; // owned copies of the caller's SPIR-V
         std::string           m_vsEntry {"main"}, m_fsEntry {"main"};
 
         struct FormatPipeline
@@ -98,7 +99,7 @@ namespace vrf
 
         std::vector<Vertex> m_vertices;
 
-        static constexpr uint32_t kRing = 8; // > batches-per-frame * frames-in-flight
+        static constexpr uint32_t kRing = 8; // must exceed batches per frame * frames in flight
         VriBuffer*                m_buffers[kRing] {};
         size_t                    m_capacities[kRing] {};
         uint32_t                  m_ring {0}; // allocation cursor

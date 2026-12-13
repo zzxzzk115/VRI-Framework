@@ -2,8 +2,8 @@
 
 // Typed views over the well-known glTF KHR material extensions. Each reads the
 // extension's params (stored under the glTF-spec property names by the loader) and
-// returns nullopt when the extension is absent. The `extensions` bag stays the
-// source of truth; these are just ergonomic accessors for the common cases.
+// returns nullopt when the extension is absent. The `extensions` map remains the
+// source of truth; these accessors cover the common cases.
 
 namespace vrf
 {

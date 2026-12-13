@@ -1,15 +1,15 @@
 /*
  * gaussian_splat_loader.hpp - 3D Gaussian Splatting loaders.
  *
- * All formats are decoded by the vendored GaussForge (+ Niantic spz) stack under external/:
- *   .ply / .compressed.ply  3DGS point clouds (the canonical training output + compressed).
+ * All formats are decoded by the vendored GaussForge and Niantic spz libraries under external/:
+ *   .ply / .compressed.ply  3DGS point clouds (training output and its compressed form).
  *   .spz                     Niantic SPZ.
  *   .splat                   antimatter15 format.
  *   .ksplat                  mkkellogg ksplat.
  * Each maps onto GaussianSplatPoint (raw logit opacity, log-space scale, quaternion, SH DC)
- * with higher-order SH in `sh`. No coordinate-convention change is applied - values are raw.
+ * with higher-order SH in `sh`. No coordinate-convention change is applied; values are raw.
  *
- * Raw loaders only: file -> GaussianSplat. No asset import/cook pipeline.
+ * Raw loaders only: a file is decoded into a GaussianSplat. There is no asset import pipeline.
  */
 #pragma once
 
@@ -20,7 +20,7 @@
 
 namespace vrf
 {
-    // Force a specific format regardless of the file extension.
+    // Load a specific format regardless of the file extension.
     [[nodiscard]] Expected<void> LoadGaussianSplatPly(std::string_view path, GaussianSplat& out);
     [[nodiscard]] Expected<void> LoadGaussianSplatSplat(std::string_view path, GaussianSplat& out);
 

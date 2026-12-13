@@ -2,7 +2,7 @@
  * vertex.hpp - loader-agnostic vertex attribute vocabulary.
  *
  * Meshes store attributes as parallel (SoA) arrays; VertexAttribute is the bitmask
- * of which arrays a mesh actually carries.
+ * of the arrays a mesh carries.
  */
 #pragma once
 
@@ -44,7 +44,7 @@ namespace vrf
         return (set & flag) != VertexAttribute::None;
     }
 
-    // Canonical CPU-side attribute element types (interleaving is the GPU-upload step's concern).
+    // Canonical CPU-side attribute element types. Interleaving is done at GPU upload.
     using Position = Vec3;
     using Normal   = Vec3;
     using Tangent  = Vec4; // xyz + handedness in w

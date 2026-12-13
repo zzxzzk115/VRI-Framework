@@ -1,9 +1,9 @@
 /*
  * graphics_pipeline_builder.hpp - fluent builder over VriGraphicsPipelineDesc.
  *
- * VRI itself takes a plain aggregate VriGraphicsPipelineDesc; this builder adds
- * the fluent .SetX().AddShader().Build(device) surface the framework standardizes
- * on, with sensible defaults (fill / no-cull / CCW / 1x MSAA, no depth).
+ * VRI takes a plain aggregate VriGraphicsPipelineDesc. This builder provides the fluent
+ * .SetX().AddShader().Build(device) interface used throughout the framework. Defaults: fill, no
+ * culling, counter-clockwise front faces, one sample, no depth.
  */
 #pragma once
 
@@ -22,11 +22,11 @@ namespace vrf
 {
     class RenderDevice;
 
-    // Per-backend shader blobs. VRI takes raw bytecode; which blob to feed is a backend
-    // choice - SPIR-V for Vulkan / OpenGL / Metal (the GL/Metal backends transpile it),
-    // WGSL for WebGPU, DXBC/DXIL for D3D12. AddShaderVariants picks the right one at Build()
-    // from the device's resolved backend, so a pipeline is not locked to one API. (SPIR-V and
-    // WGSL modules can hold multiple entry points; D3D12 blobs are one stage each.)
+    // Per-backend shader blobs. VRI takes raw bytecode, and the format depends on the backend:
+    // SPIR-V for Vulkan, OpenGL and Metal (the OpenGL and Metal backends transpile it), WGSL for
+    // WebGPU, DXBC or DXIL for D3D12. AddShaderVariants selects the blob at Build() from the
+    // device's resolved backend, so a pipeline is not tied to one API. SPIR-V and WGSL modules can
+    // hold several entry points; a D3D12 blob holds one stage.
     struct ShaderVariants
     {
         const void* spirv     = nullptr;
@@ -69,18 +69,18 @@ namespace vrf
             return *this;
         }
 
-        // Treat the max index value (0xFFFF / 0xFFFFFFFF for the bound index type) as a strip
-        // break instead of a vertex. Required for indexed *Strip / *Fan topologies that pack
-        // many runs into one draw - e.g. a per-row grid mesh as a single triangle strip.
+        // Treat the maximum index value (0xFFFF or 0xFFFFFFFF, depending on the bound index type)
+        // as a strip break instead of a vertex. Required for indexed strip and fan topologies that
+        // pack several runs into one draw, such as a grid mesh drawn as a single triangle strip.
         GraphicsPipelineBuilder& SetPrimitiveRestart(bool enabled)
         {
             m_inputAssembly.primitiveRestart = enabled ? VRI_TRUE : VRI_FALSE;
             return *this;
         }
 
-        // Vertices per patch for a tessellated pipeline (0 = no tessellation). Pair with
-        // SetTopology(VriPrimitiveTopology_PatchList) and tess control/eval shader stages;
-        // gate on VriDeviceDesc::hasTessellation.
+        // Vertices per patch for a tessellated pipeline (0 = no tessellation). Used together with
+        // SetTopology(VriPrimitiveTopology_PatchList) and tessellation control and evaluation
+        // shader stages; requires VriDeviceDesc::hasTessellation.
         GraphicsPipelineBuilder& SetPatchControlPoints(uint32_t patchControlPoints)
         {
             m_tessellation.patchControlPoints = patchControlPoints;
@@ -117,8 +117,8 @@ namespace vrf
             return *this;
         }
 
-        // Vertex input. Add a stream (vertex buffer binding) then its attributes; attributes
-        // are matched to shader input locations by the order they are added.
+        // Vertex input. A stream (vertex buffer binding) is added first, then its attributes;
+        // attributes are matched to shader input locations by the order in which they are added.
         GraphicsPipelineBuilder& AddVertexStream(uint32_t          stride,
                                                  uint32_t          bindingSlot = 0,
                                                  VriVertexStepRate stepRate    = VriVertexStepRate_PerVertex)
@@ -148,7 +148,7 @@ namespace vrf
             return *this;
         }
 
-        // Add a color attachment (matched by index to the render's attachments).
+        // Add a color attachment, matched by index to the attachments of the render pass.
         GraphicsPipelineBuilder& AddColorAttachment(VriFormat          format,
                                                     VriColorWriteFlags writeMask = VriColorWrite_RGBA,
                                                     VriBlendDesc       blend     = {});
@@ -167,9 +167,9 @@ namespace vrf
             return *this;
         }
 
-        // Multiview render targets (0 = single view). 0x3 renders both layers of
-        // a 2-layer array target in one pass (stereo). Must match the render's
-        // VriAttachmentsDesc::viewMask; gate on VriDeviceDesc::hasMultiview.
+        // Multiview render targets (0 = single view). 0x3 renders both layers of a 2-layer array
+        // target in one pass (stereo). Must match VriAttachmentsDesc::viewMask of the render pass;
+        // requires VriDeviceDesc::hasMultiview.
         GraphicsPipelineBuilder& SetViewMask(uint32_t viewMask)
         {
             m_viewMask = viewMask;

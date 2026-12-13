@@ -27,7 +27,7 @@ namespace vrf
     struct AcquireResult
     {
         uint32_t index     = 0;
-        bool     outOfDate = false; // true => the caller should Resize() and skip this frame
+        bool     outOfDate = false; // true: the caller should Resize() and skip this frame
     };
 
     class Swapchain
@@ -44,24 +44,22 @@ namespace vrf
         [[nodiscard]] static Expected<Swapchain> Create(RenderDevice& device, const SwapchainDesc& desc);
 
         [[nodiscard]] AcquireResult Acquire();
-        // Returns false when the backend reported the swapchain out of date / suboptimal at
-        // present time (the image may not have reached the screen). Acquire alone does NOT
-        // surface this on all drivers - a caller that ignores it can wedge on a black window
-        // after aggressive resizes; treat false like AcquireResult::outOfDate (rebuild).
+        // Returns false when the backend reports the swapchain as out of date or suboptimal at
+        // present time; the image may not have reached the screen. Not all drivers report this
+        // condition at Acquire, so the caller must treat false like AcquireResult::outOfDate and
+        // rebuild.
         bool Present();
-        // Rebuild the swapchain at `extent`. Returns false when the surface can't back a
-        // swapchain right now (zero extent / minimized / mid-resize transition) - the OLD
-        // swapchain and Extent() bookkeeping are kept untouched so the caller's
-        // "window != swapchain" retry keeps firing until a rebuild succeeds. (Committing the
-        // extent on a failed rebuild wedged apps in a black-screen acquire-outOfDate loop:
-        // the sizes looked equal, so nothing ever retried.)
+        // Rebuild the swapchain at `extent`. Returns false when the surface cannot back a swapchain
+        // at the moment (zero extent, minimized, mid-resize transition). In that case the old
+        // swapchain and Extent() are left unchanged, so that a caller comparing the window size
+        // with Extent() keeps retrying until a rebuild succeeds.
         bool Resize(Extent2D extent);
         // Switch the present mode (Fifo = vsync, Immediate/Mailbox = uncapped). No backend can
-        // retune a live swapchain, so this REBUILDS it: idle the device first, and rebuild
-        // anything holding the old textures (borrowed framegraph textures) afterwards, exactly
-        // as for a Resize. Returns false if the rebuild failed, in which case the previous
-        // swapchain stays usable and the mode is unchanged. A no-op (and true) if `mode` is
-        // already active.
+        // change the mode of a live swapchain, so the swapchain is rebuilt: the device must be idle
+        // beforehand, and anything holding the old textures (borrowed frame graph textures) must be
+        // rebuilt afterwards, as for Resize. Returns false if the rebuild failed, in which case the
+        // previous swapchain stays usable and the mode is unchanged. Returns true without
+        // rebuilding if `mode` is already active.
         bool SetPresentMode(VriPresentMode mode);
 
         [[nodiscard]] VriTexture*    Texture(uint32_t index) const;
@@ -74,8 +72,8 @@ namespace vrf
     private:
         void Reset() noexcept;
         void RefreshTextures();
-        // Set m_extent to the backend's ACTUAL swapchain size (window systems may override the
-        // requested one); falls back to `requested` on backends without GetSwapChainExtent.
+        // Set m_extent to the backend's actual swapchain size, which the window system may have
+        // changed from the requested one. Uses `requested` on backends without GetSwapChainExtent.
         void AdoptActualExtent(Extent2D requested);
 
         RenderDevice* m_device    = nullptr;

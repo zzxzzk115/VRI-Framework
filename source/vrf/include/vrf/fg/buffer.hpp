@@ -1,5 +1,5 @@
 /*
- * buffer.hpp - the buffer object flowing through the framegraph.
+ * buffer.hpp - the buffer object flowing through the frame graph.
  *
  * Mirrors fg::Texture: carries the buffer's last-known access/stage state for
  * VRI's explicit barriers plus a cached view descriptor per view type, and a
@@ -27,11 +27,11 @@ namespace vrf::fg
         StorageBuffer,
         VertexBuffer,
         IndexBuffer,
-        // Storage buffer that may also be the source of CmdDispatchIndirect / CmdDrawIndirect
-        // arguments. Separate from StorageBuffer because IndirectBuffer usage is not free on every
-        // backend, so a plain compute buffer should not pay for it: this is for the GPU-driven
-        // pattern where a compute pass computes its own successor's launch size and the CPU never
-        // sees the count.
+        // Storage buffer that may also supply the arguments of CmdDispatchIndirect /
+        // CmdDrawIndirect. Kept separate from StorageBuffer because indirect usage has a cost on
+        // some backends that a plain compute buffer should not carry. Intended for GPU-driven
+        // passes in which a compute pass writes the launch size of its successor and the CPU
+        // never reads the count.
         IndirectBuffer,
     };
 
@@ -43,8 +43,8 @@ namespace vrf::fg
             BufferType type {BufferType::UniformBuffer};
             uint32_t   stride {1};
             uint64_t   capacity {0};
-            // ORed into the usage the type maps to - e.g. VriBufferUsage_ConcurrentQueues for a
-            // buffer both the graphics and compute queues touch.
+            // ORed into the usage the type maps to, e.g. VriBufferUsage_ConcurrentQueues for a
+            // buffer accessed by both the graphics and compute queues.
             VriBufferUsageFlags extraUsage {0};
 
             [[nodiscard]] constexpr uint64_t dataSize() const { return stride * capacity; }
@@ -69,8 +69,8 @@ namespace vrf::fg
         // View descriptor for shader binding (ConstantBuffer / StorageBuffer).
         [[nodiscard]] VriDescriptor* View(VriDescriptorType);
 
-        // Host-visible write (uniform/storage transient uploads). Maps, copies,
-        // unmaps. Only valid for buffers created HostUpload (uniform buffers are).
+        // Host-visible write (uniform/storage transient uploads): maps, copies, unmaps.
+        // Valid only for buffers created with HostUpload memory, which uniform buffers are.
         void Write(uint64_t offset, uint64_t size, const void* data);
 
         // Last-known whole-resource state, updated by the barrier helpers.

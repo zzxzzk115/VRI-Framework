@@ -28,9 +28,10 @@ namespace vrf
             }
         }
 
-        // Single diagnostic sink for every backend + VRI validation message. Routed into vrf::Log
-        // so an embedding app can redirect it via SetLogSink. Stateless, so one static suffices; its
-        // address must outlive the device (VriDeviceCreationDesc keeps the pointer).
+        // Single diagnostic sink for all backend and VRI validation messages. They are routed into
+        // vrf::Log, so an embedding application can redirect them with SetLogSink. The callback is
+        // stateless, so one static function suffices; its address must outlive the device because
+        // VriDeviceCreationDesc keeps the pointer.
         void VRI_CALL MessageCallback(void* /*userArg*/, VriMessageSeverity severity, const char* message)
         {
             const LogLevel level = severity == VriMessageSeverity_Error   ? LogLevel::Error :
@@ -162,8 +163,9 @@ namespace vrf
 
         RenderDevice out(device, core, swap, graphicsQueue, deviceDesc, deviceDesc->graphicsAPI);
 
-        // Optional dedicated queues for async compute / DMA transfer. Backends without a distinct
-        // queue (Metal/MoltenVK) fail GetQueue here; fall back to graphics so callers always submit.
+        // Optional dedicated queues for asynchronous compute and DMA transfer. On backends without
+        // a distinct queue (Metal, MoltenVK) GetQueue fails and the graphics queue is used instead,
+        // so a submission is always possible.
         VriQueue* q = nullptr;
         out.m_computeQueue =
             (core.GetQueue(device, VriQueueType_Compute, 0, &q) == VriResult_Success && q) ? q : graphicsQueue;

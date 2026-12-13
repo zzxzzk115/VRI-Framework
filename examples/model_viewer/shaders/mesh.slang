@@ -1,26 +1,26 @@
 // PBR (metallic-roughness) mesh shader in Slang, authored for vshadersystem.
 //
-// This shader is compiled into a variant LIBRARY (mesh.vshlib) by `vshaderc build`, which
+// This shader is compiled into a variant library (mesh.vshlib) by `vshaderc build`, which
 // bakes every permutation of the VTX_HAS_* keywords below. At runtime the framework selects
-// the variant matching a mesh's actual vertex layout (vrf::ShaderKeywordsForVertexLayout),
-// so a mesh without normals/tangents/uvs uses a shader with no such inputs - the framework
-// does NOT assume a fixed vertex.
+// the variant matching a mesh's vertex layout (vrf::ShaderKeywordsForVertexLayout), so a
+// mesh without normals, tangents or uvs uses a shader with no such inputs; the framework
+// does not assume a fixed vertex format.
 //
-// The framework does NOT dictate shading - this is the example's own analytic PBR
-// (Cook-Torrance BRDF, one directional light + a flat ambient term, tangent-space normal
-// mapping when a mesh has tangents+uvs). VRI is Y-up, so NO proj Y flip is applied on the CPU.
+// The shading model belongs to the example: analytic PBR (Cook-Torrance BRDF, one
+// directional light and a flat ambient term, tangent-space normal mapping when a mesh has
+// tangents and uvs). VRI is Y-up, so no projection Y flip is applied on the CPU.
 //
 // Vertex input locations are assigned by struct declaration order (canonical order:
 // position, normal, tangent, color, texCoord0), matching vrf::MakeVertexLayout so a compact
 // buffer (present attributes only) lines up with VRI's positional attribute matching.
 //
-// Regenerate the committed blob offline (opt-in; no build-time toolchain needed otherwise):
+// Regenerate the committed blob offline (opt-in; ordinary builds need no shader toolchain):
 //   vshaderc build --shader_root examples/model_viewer/shaders -o mesh.vshlib --no-wgsl
-//   (then embed mesh.vshlib as the byte array in mesh_vshlib.h)
+//   (xmake embeds mesh.vshlib at build time; see xmake.lua)
 
 import vsh;
 
-// Vertex-attribute presence keywords. `permute global` => every combination is baked into the
+// Vertex-attribute presence keywords. `permute global` bakes every combination into the
 // library; the framework sets these from the mesh's GpuVertexLayout.
 [VshKeyword("VTX_HAS_NORMAL", "bool", "permute", "global")]
 [VshKeyword("VTX_HAS_TANGENT", "bool", "permute", "global")]
@@ -28,7 +28,7 @@ import vsh;
 [VshKeyword("VTX_HAS_COLOR", "bool", "permute", "global")]
 void __vsh_meta() {}
 
-// vshaderc defines the bool keywords as 0/1; guard for editors/standalone slangc too.
+// vshaderc defines the bool keywords as 0/1; the guards cover editors and standalone slangc.
 #ifndef VTX_HAS_NORMAL
 #define VTX_HAS_NORMAL 0
 #endif
@@ -101,9 +101,9 @@ struct MaterialUBO
     float4 factors;        // x=metallic, y=roughness, z=occlusionStrength, w=alphaCutoff
     float4 emissiveFactor; // xyz
 };
-// Pin the D3D12 register to b0 so the push constant (which Slang otherwise puts at b0) moves to
-// b1, matching the pipeline layout - two root parameters at b0 fail D3D12SerializeRootSignature.
-// [[vk::binding]] still drives the Vulkan (SPIR-V) binding independently.
+// The D3D12 register is pinned to b0 so the push constants (which Slang otherwise places at b0)
+// move to b1, matching the pipeline layout; two root parameters at b0 fail
+// D3D12SerializeRootSignature. [[vk::binding]] drives the Vulkan (SPIR-V) binding independently.
 [[vk::binding(0, 0)]] ConstantBuffer<MaterialUBO> uMaterial : register(b0, space0);
 [[vk::binding(1, 0)]] Texture2D uBaseColor;
 [[vk::binding(2, 0)]] Texture2D uMetallicRoughness;
@@ -119,7 +119,7 @@ VSOutput vertexMain(VSInput input)
     o.clipPos  = mul(pc.mvp, float4(input.position, 1.0));
     o.worldPos = mul(pc.model, float4(input.position, 1.0)).xyz;
 
-    // model is rigid / uniformly scaled here, so its upper 3x3 transforms normals + tangents.
+    // model is rigid or uniformly scaled here, so its upper 3x3 transforms normals and tangents.
     const float3x3 normalMat = (float3x3)pc.model;
 #if VTX_HAS_NORMAL
     o.normal = mul(normalMat, input.normal);
@@ -167,7 +167,7 @@ float geometrySmith(float3 n, float3 v, float3 l, float roughness)
 [shader("fragment")]
 float4 fragmentMain(VSOutput input) : SV_Target
 {
-    // Texture coordinates only exist when the mesh has UV0; otherwise material factors carry.
+    // Texture coordinates exist only when the mesh has UV0; otherwise the factors apply alone.
 #if VTX_HAS_UV0
     const float2 uv = input.texCoord;
     const float4 baseSample = uBaseColor.Sample(uSampler, uv);

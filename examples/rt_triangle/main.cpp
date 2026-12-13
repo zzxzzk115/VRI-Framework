@@ -1,7 +1,7 @@
-// vrf rt_triangle - headless validation of the ray-tracing wrappers: a
-// one-triangle BLAS + TLAS, a raygen/miss/closest-hit pipeline from a cooked
+// vrf rt_triangle: headless validation of the ray-tracing wrappers. A
+// one-triangle BLAS and TLAS, a raygen/miss/closest-hit pipeline from a cooked
 // .vshlib (SBT built by the RayTracingPipelineBuilder), one CmdTraceRays into a
-// storage image, then a readback that asserts the center pixel actually hit.
+// storage image, then a readback that asserts the center pixel was hit.
 //
 // Exits 0 with a notice when the device reports no ray tracing (e.g. MoltenVK).
 #include <cstdio>
@@ -85,7 +85,7 @@ int main()
     const vrf::AsInstance instance = vrf::AsInstance::Make(vrf::Mat4 {1.0f}, blas->DeviceAddress());
     tlas->SetInstances(&instance, 1);
 
-    // ---- pipeline + SBT -----------------------------------------------------
+    // ---- pipeline and SBT ---------------------------------------------------
     auto shadersResult = vrf::ShaderLibrary::LoadFromMemory(g_rtTriangleVshlib, sizeof(g_rtTriangleVshlib));
     if (!shadersResult)
     {
@@ -150,7 +150,7 @@ int main()
         return 1;
     }
 
-    // ---- output image + readback buffer -------------------------------------
+    // ---- output image and readback buffer -----------------------------------
     auto outputResult =
         vrf::fg::Texture::Create(device,
                                  {
@@ -173,7 +173,7 @@ int main()
     };
     core.CreateBuffer(device.Handle(), &readbackDesc, &readback);
 
-    // ---- record: build AS -> trace -> readback ------------------------------
+    // ---- record: build AS, trace, readback ----------------------------------
     auto frameResult = vrf::Frame::Create(device);
     if (!frameResult)
     {

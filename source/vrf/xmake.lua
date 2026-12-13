@@ -16,7 +16,7 @@ target("vrf")
     -- backends are compiled into this static lib and reference SDL3 / GLFW symbols).
     add_packages("vri", "glm", {public = true})
 
-    -- The framegraph module's graph core; public because pass code includes
+    -- The graph core of the frame graph module; public because pass code includes
     -- <fg/FrameGraph.hpp> / <fg/Blackboard.hpp> directly.
     add_packages("fg", {public = true})
 
@@ -29,9 +29,9 @@ target("vrf")
     end
 
     -- vshadersystem runtime loader: used only inside gpu/shader_library.cpp (PImpl), so its
-    -- headers don't reach the public API - but it is a real static lib (unlike the header-only
-    -- loaders above), so the package must be public for its symbols (+ spirv-cross/glslang/xxhash)
-    -- to resolve when a consumer links this static lib.
+    -- headers do not reach the public API. It is a static lib, unlike the header-only loaders
+    -- above, so the package must be public for its symbols (and those of spirv-cross, glslang
+    -- and xxhash) to resolve when a consumer links this static lib.
     add_packages("vshadersystem", {public = true})
 
     -- KTX2 loader (opt-in) via libktx.

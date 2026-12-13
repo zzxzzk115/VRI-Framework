@@ -24,8 +24,8 @@ namespace vrf
                     return vsh::ShaderStage::eFrag;
                 case ShaderStage::Geometry:
                     return vsh::ShaderStage::eGeom;
-                // Needs vshadersystem >= v1.2.0; older cookers dropped hull/domain entry
-                // points silently, so Resolve() would report "not found" for these.
+                // Requires a cooker that maps hull and domain stages. Other cookers drop these
+                // entry points, in which case Resolve() reports "not found" for these stages.
                 case ShaderStage::TessControl:
                     return vsh::ShaderStage::eHull;
                 case ShaderStage::TessEval:
@@ -56,10 +56,10 @@ namespace vrf
             return shaderIdHash ^ (static_cast<uint64_t>(stage) * 0x9E3779B97F4A7C15ull);
         }
 
-        // vrf::ShaderReflection mirrors the cooker's layout 1:1 (shader_reflection.hpp explains why
-        // it is a mirror and not a re-export). These assertions are that mirror's contract: a
-        // vshadersystem release that renumbers either enum breaks the build here instead of
-        // silently shifting every descriptor kind or stage bit in loaded reflection.
+        // vrf::ShaderReflection mirrors the cooker's layout one to one (shader_reflection.hpp gives
+        // the reason for a mirror instead of a re-export). The assertions below enforce that
+        // correspondence: a vshadersystem release that renumbers either enum fails the build here
+        // instead of shifting the descriptor kinds or stage bits of loaded reflection.
         static_assert(static_cast<uint8_t>(vsh::DescriptorKind::eUniformBuffer) ==
                       static_cast<uint8_t>(DescriptorKind::UniformBuffer));
         static_assert(static_cast<uint8_t>(vsh::DescriptorKind::eAccelerationStructure) ==
@@ -195,18 +195,18 @@ namespace vrf
 
     struct ShaderLibrary::Impl
     {
-        // Decoded variants (SPIR-V/WGSL live here for the library's lifetime).
+        // Decoded variants; the bytecode is stored here for the lifetime of the library.
         std::vector<vsh::ShaderBinary> binaries;
-        // Framework-side mirror of each entry's reflection, index-aligned with `binaries`.
-        // Converted once at load so Resolve stays a pure lookup, and stored separately (rather
-        // than handed out as vsh::ShaderReflection&) to keep vshadersystem inside this file.
-        // One entry per variant. Legacy cooks can repeat the base table in all of
-        // a shader's variants - see the contract on ResolvedShader::reflection.
+        // Framework-side mirror of each entry's reflection, index-aligned with `binaries`, one
+        // entry per variant. It is converted once at load, so that Resolve is a lookup, and stored
+        // separately instead of exposing vsh::ShaderReflection&, which keeps vshadersystem inside
+        // this file. Format v1.2.0 files can repeat the base table in all variants of a shader; see
+        // the contract on ResolvedShader::reflection.
         std::vector<ShaderReflection> reflections;
         // variantHash -> index into `binaries`.
         std::unordered_map<uint64_t, size_t> byVariantHash;
-        // (shaderIdHash, stage) -> the shader's declared PERMUTE keyword names. Only permute
-        // keywords participate in the variant hash, so runtime/spec keywords are excluded.
+        // (shaderIdHash, stage) -> the names of the shader's declared permute keywords. Only
+        // permute keywords participate in the variant hash; runtime and spec keywords are excluded.
         std::unordered_map<uint64_t, std::vector<std::string>> permuteKeywords;
     };
 
@@ -240,8 +240,8 @@ namespace vrf
             return MakeError(VriResult_Failure, "ShaderLibrary: read_library failed: " + lib.error().message);
 
         auto impl = std::make_unique<Impl>();
-        // Reserved to the final size up front: Resolve hands out pointers INTO these vectors, so a
-        // reallocation mid-load would dangle every previously handed-out reflection.
+        // Both vectors are reserved to their final size: Resolve returns pointers into them, and a
+        // reallocation during loading would invalidate pointers into them.
         impl->binaries.reserve(lib.value().entries.size());
         impl->reflections.reserve(lib.value().entries.size());
         for (const vsh::v1::LibraryEntry& entry : lib.value().entries)
@@ -318,14 +318,14 @@ namespace vrf
                              "ShaderLibrary::Resolve: no such shader/stage in library (ID hash " +
                                  std::to_string(shaderIdHash) + ")");
 
-        // Build the variant key from exactly the declared permute keywords (order-independent -
-        // VariantKey::build sorts internally), pulling each value from the supplied set (default 0).
+        // Build the variant key from exactly the declared permute keywords, taking each value from
+        // the supplied set (default 0). The order is irrelevant because VariantKey::build sorts
+        // internally.
         vsh::VariantKey vk;
         vk.setShaderIdHash(shaderIdHash);
         vk.setStage(*vshStage);
-        // Whether this resolves to the base variant falls out of the same loop: base means every
-        // declared permute keyword came out 0. See ResolvedShader::isBaseVariant for why callers
-        // need it.
+        // The same loop determines whether this is the base variant, that is, whether every
+        // declared permute keyword is 0 (see ResolvedShader::isBaseVariant).
         bool isBase = true;
         for (const std::string& name : declaredIt->second)
         {

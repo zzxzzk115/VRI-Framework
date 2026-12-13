@@ -10,8 +10,8 @@
 #include <vrf/asset/loaders/gltf_loader.hpp>
 #include <vrf/asset/loaders/obj_loader.hpp>
 
-// Self-contained mesh-loader coverage: inputs are synthesized in code (a text OBJ and a
-// glTF + external .bin), so CI needs no external asset files.
+// Mesh-loader coverage with inputs synthesized in code (a text OBJ and a glTF with an
+// external .bin), so CI needs no external asset files.
 
 namespace
 {
@@ -99,8 +99,9 @@ TEST_CASE("glTF loader mesh accessors (synthetic + external .bin)")
     std::filesystem::remove(gltfPath);
 }
 
-// Draco-compressed geometry isn't supported: the loader must fail cleanly (not crash on the
-// huge no-bufferView accessors Draco leaves behind). GLB itself is supported; only Draco isn't.
+// Draco-compressed geometry is not supported here: the loader must return an error and must not
+// crash on the large accessors without a bufferView that Draco leaves behind. GLB itself is
+// supported.
 TEST_CASE("glTF loader rejects Draco-required files (synthetic)")
 {
     const std::string gltf = R"({

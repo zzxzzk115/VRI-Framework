@@ -1,10 +1,9 @@
 /*
  * compute_pipeline_builder.hpp - fluent builder over VriComputePipelineDesc.
  *
- * The compute counterpart to GraphicsPipelineBuilder: one shader stage + a
- * pipeline layout. Like the graphics builder it accepts either a single raw
- * blob (SetShader) or per-backend variants (SetShaderVariants), resolving the
- * right blob for the active backend at Build().
+ * Compute counterpart of GraphicsPipelineBuilder: one shader stage and a pipeline layout. The
+ * shader is given either as a single raw blob (SetShader) or as per-backend variants
+ * (SetShaderVariants); Build() selects the blob for the active backend.
  */
 #pragma once
 

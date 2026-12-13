@@ -14,8 +14,8 @@ namespace vrf
         r.descriptorNum  = m_desc.capacity;
         r.descriptorType = m_desc.type;
         r.shaderStages   = m_desc.stages;
-        // True bindless: a variable-sized (runtime) array whose tail may be left unbound. Fallback:
-        // a plain fixed array (every slot must be written - see Commit's fallback fill).
+        // Bindless: a variable-sized array whose tail may be left unbound. Otherwise a fixed array
+        // in which every slot must be written (see the fallback fill in Commit).
         r.flags    = m_bindless ? (VriDescriptorRange_VariableSized | VriDescriptorRange_PartiallyBound) :
                                   VriDescriptorRange_None;
         r.viewType = m_desc.viewType;
@@ -30,7 +30,8 @@ namespace vrf
         t.m_bindless = device.Desc()->hasBindless == VRI_TRUE;
         t.m_entries.assign(desc.capacity, desc.fallbackDescriptor);
 
-        // 1) A minimal pipeline layout holding just this table's set, to allocate the set from.
+        // 1) A minimal pipeline layout holding only this table's set, from which the set is
+        // allocated.
         PipelineLayoutBuilder lb;
         lb.SetShaderStages(desc.stages);
         lb.AddDescriptorSet(desc.registerSpace, {t.Range()});
@@ -41,7 +42,7 @@ namespace vrf
         }
         t.m_layout = UniquePipelineLayout {device, *layout};
 
-        // 2) A pool big enough for one set + `capacity` descriptors of the table's type.
+        // 2) A pool large enough for one set and `capacity` descriptors of the table's type.
         VriDescriptorPoolDesc pd {};
         pd.descriptorSetMaxNum = 1;
         switch (desc.type)
@@ -77,7 +78,7 @@ namespace vrf
         }
         t.m_pool = UniqueDescriptorPool {device, pool};
 
-        // 3) Allocate the one set (setIndex == the set's register space, per VRI's convention).
+        // 3) Allocate the set. By VRI's convention setIndex equals the set's register space.
         if (const auto r =
                 device.Core().AllocateDescriptorSets(pool, t.m_layout.get(), desc.registerSpace, &t.m_set, 1);
             !Succeeded(r))
@@ -121,7 +122,8 @@ namespace vrf
         {
             return;
         }
-        // Every bound slot must hold a valid descriptor on the fixed path; fill gaps with the fallback.
+        // On the fixed path every slot must hold a valid descriptor; gaps are filled with the
+        // fallback.
         if (m_desc.fallbackDescriptor)
         {
             for (auto& e : m_entries)

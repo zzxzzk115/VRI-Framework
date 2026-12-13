@@ -1,12 +1,12 @@
-// vrf gaussian_rt - a 3D Gaussian ray tracer (3DGRT) on the vrf inline ray-query
+// vrf gaussian_rt: a 3D Gaussian ray tracer (3DGRT) on the vrf inline ray-query
 // path. A compute pass emits one world-space AABB per splat; those become a
 // procedural BLAS (VRI's AABB acceleration-structure geometry). A ray-query
 // compute shader casts a primary ray per pixel, evaluates each splat's gaussian
-// response at the ray's closest approach, and blends front-to-back. Presented
-// directly (display-referred color, no tonemap), like the raster gaussian_splat.
+// response at the ray's closest approach, and blends front to back. The result
+// is presented directly (display-referred color, no tonemap), as in gaussian_splat.
 //
 // Reference: NVIDIA vk_gaussian_splatting (VK3DGRT). Runs on any backend with
-// hasRayQuery - Vulkan (MoltenVK) and the native Metal backend. Loads a
+// hasRayQuery: Vulkan (MoltenVK) and the native Metal backend. Loads a
 // .ply/.spz/.splat from argv[1], else a synthetic sphere. VRF_EXAMPLE_AUTO_EXIT
 // runs a few seconds and quits.
 #include <algorithm>
@@ -188,7 +188,7 @@ int main(int argc, char** argv)
         samplers["linearClamp"] = sampler;
     }
 
-    // ---- splat buffer + AABB buffer ---------------------------------------
+    // ---- splat buffer and AABB buffer -------------------------------------
     VriBuffer*     splatBuffer = makeBuffer(device,
                                         uint64_t {splatCount} * sizeof(vrf::GaussianSplatPoint),
                                         VriBufferUsage_StorageBuffer,
@@ -309,7 +309,7 @@ int main(int argc, char** argv)
         presentPipeline = vrf::fg::PassPipeline {*pipeline, std::move(info), false};
     }
 
-    // ---- procedural BLAS/TLAS (built once - static geometry) --------------
+    // ---- procedural BLAS/TLAS (built once; static geometry) ---------------
     auto blas = vrf::Blas::CreateAabbs(device, {VriAsAabbsDesc {.buffer = aabbBuffer, .count = splatCount}});
     if (!blas)
     {
@@ -344,10 +344,10 @@ int main(int argc, char** argv)
     };
     rebuildBackbuffers();
 
-    // Camera framing. Real 3DGS captures carry sparse far-background splats that
-    // blow up the bounding box (framing the whole cloud as a distant ball), so
-    // frame on a robust core instead: per-axis median center + the 85th-percentile
-    // distance from it. Ignores outliers; for the synthetic sphere it's ~the radius.
+    // Camera framing. 3DGS captures carry sparse far-background splats that inflate
+    // the bounding box, so the camera frames an outlier-insensitive core instead:
+    // the per-axis median center and the 85th-percentile distance from it. For the
+    // synthetic sphere this is approximately the radius.
     glm::vec3 center;
     float     radius;
     {
@@ -403,12 +403,12 @@ int main(int argc, char** argv)
         const glm::vec3 eye     = center + glm::vec3 {std::cos(angle), 0.25f, std::sin(angle)} * (radius * 2.4f);
         const float     aspect  = static_cast<float>(kExtent.width) / static_cast<float>(kExtent.height);
         const glm::mat4 view    = glm::lookAt(eye, center, glm::vec3 {0, 1, 0});
-        // NOTE: no proj[1][1] *= -1 here. That flip compensates the rasterizer's
-        // inverted-Y framebuffer; this compute ray tracer builds rays straight from
-        // invViewProj (no framebuffer flip), so applying it would render upside down.
+        // No proj[1][1] *= -1 here. That flip compensates the rasterizer's inverted-Y
+        // framebuffer; this compute ray tracer builds rays directly from invViewProj
+        // (no framebuffer flip), so applying it would render upside down.
         const glm::mat4 proj = glm::perspective(glm::radians(50.0f), aspect, 0.05f, 1000.0f);
 
-        // Build the AS once (aabb_gen compute -> BLAS/TLAS build).
+        // Build the AS once (aabb_gen compute, then the BLAS/TLAS build).
         if (!builtAs)
         {
             core.CmdSetPipelineLayout(cmd, genLayout->handle);

@@ -1,11 +1,10 @@
 /*
- * frame.hpp - per-frame command machinery: a command allocator + command buffer
- * + timeline fence, plus the monotonically increasing fence value.
+ * frame.hpp - per-frame command machinery: a command allocator, a command buffer and a timeline
+ * fence with its monotonically increasing value.
  *
- * Begin() resets the allocator and opens the command buffer; record into Cmd();
- * Submit() closes it, submits with a timeline signal, and waits for completion
- * (a simple synchronous, one-frame-in-flight loop suitable for the framework's
- * default present path).
+ * Begin() resets the allocator and opens the command buffer, which is then available through Cmd().
+ * Submit() closes it, submits with a timeline signal and waits for completion. The loop is
+ * synchronous with one frame in flight, which suits the framework's default present path.
  */
 #pragma once
 
@@ -35,7 +34,7 @@ namespace vrf
         // Reset the allocator and begin recording; returns the command buffer.
         [[nodiscard]] VriCommandBuffer* Begin();
 
-        // End recording, submit (signalling the timeline fence), and wait for the GPU.
+        // End recording, submit (signalling the timeline fence) and wait for the GPU.
         void Submit();
 
         [[nodiscard]] VriCommandBuffer* Cmd() const noexcept { return m_cmd; }

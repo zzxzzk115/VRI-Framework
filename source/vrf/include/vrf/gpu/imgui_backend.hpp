@@ -1,13 +1,13 @@
 /*
- * imgui_backend.hpp - Dear ImGui rendering for HOST-OWNED frame loops.
+ * imgui_backend.hpp - Dear ImGui rendering for host-owned frame loops.
  *
- * RenderModule embeds ImGui inside its own default pass; an app that drives its
- * frames directly (framegraph, XR) uses this instead: it owns the VriImgui
- * renderer and flattens ImDrawData into VRI's neutral draw data.
+ * RenderModule embeds ImGui in its own default pass. An application that drives its frames directly
+ * (frame graph, XR) uses this class instead; it owns the VriImgui renderer and flattens ImDrawData
+ * into VRI's neutral draw data.
  *
- * Per frame: ImGui::Render() -> Upload(GetDrawData(), extent) BEFORE recording,
- * then CmdDraw(cmd) INSIDE the final color pass (dynamic rendering open).
- * Window::InitImGui/NewImGuiFrame still provide the platform side.
+ * Per frame: after ImGui::Render(), call Upload(GetDrawData(), extent) before recording, then
+ * CmdDraw(cmd) inside the final color pass (dynamic rendering open). Window::InitImGui and
+ * NewImGuiFrame still provide the platform side.
  *
  * Only available with vrf_with_imgui (VRF_WITH_IMGUI).
  */
@@ -45,8 +45,8 @@ namespace vrf
         ImGuiBackend(ImGuiBackend&& other) noexcept;
         ImGuiBackend& operator=(ImGuiBackend&& other) noexcept;
 
-        // fontPixels: RGBA8 atlas from io.Fonts->GetTexDataAsRGBA32. Returns the
-        // font texture view to install as ImGui's default texture id.
+        // fontPixels is the RGBA8 atlas from io.Fonts->GetTexDataAsRGBA32. Returns the font texture
+        // view to install as ImGui's default texture id.
         [[nodiscard]] static Expected<ImGuiBackend> Create(RenderDevice&,
                                                            VriFormat   colorFormat,
                                                            VriFormat   depthFormat,
@@ -56,45 +56,45 @@ namespace vrf
 
         [[nodiscard]] VriDescriptor* FontView() const noexcept { return m_fontView; }
 
-        // Flatten + stage this frame's geometry. Call after ImGui::Render(),
-        // BEFORE the frame's command buffer is submitted-recording may overlap.
+        // Flatten and stage this frame's geometry. Call after ImGui::Render() and before the
+        // frame's command buffer is submitted; recording may overlap.
         void Upload(ImDrawData* drawData, Extent2D framebufferExtent);
 
-        // Record the staging -> device geometry copy; OUTSIDE any render pass,
-        // before CmdDraw (skipping it leaves the draw with no geometry).
+        // Record the copy of the staged geometry to device buffers. Must be recorded outside any
+        // render pass and before CmdDraw; without it the draw has no geometry.
         void CmdCopy(VriCommandBuffer* cmd);
 
-        // Record the UI draws; inside an open color pass matching colorFormat.
+        // Record the UI draws inside an open color pass matching colorFormat.
         void CmdDraw(VriCommandBuffer* cmd);
 
-        // Evict a texture view from the renderer's per-view descriptor-set cache. MUST be
-        // called before destroying any view that was ever used as an ImTextureID: the cache
-        // is keyed by pointer, so a later texture whose descriptor reuses the freed address
-        // would otherwise bind the stale set (destroyed imageView -> GPU fault, and on
-        // Windows a black window after aggressive resizes).
+        // Evict a texture view from the renderer's per-view descriptor set cache. Required before
+        // destroying any view that has been used as an ImTextureID: the cache is keyed by pointer,
+        // so a later texture whose descriptor reuses the freed address would otherwise bind the
+        // stale set, which references a destroyed image view.
         void FreeTexture(VriDescriptor* textureView);
 
         // Render ImGui's detached OS windows. ImGui's platform backend creates the windows; this
-        // gives each one a swapchain and the command machinery to draw into it, through
-        // ImGuiPlatformIO's Renderer_* hooks that RenderPlatformWindowsDefault() drives.
+        // gives each one a swapchain and the command machinery to draw into it, through the
+        // Renderer_* hooks of ImGuiPlatformIO that RenderPlatformWindowsDefault() drives.
         //
-        // Without it, setting ImGuiConfigFlags_ViewportsEnable produces OS windows nothing renders
-        // to. Call once after the flag is set, then UpdatePlatformWindows() +
+        // Without it, ImGuiConfigFlags_ViewportsEnable produces OS windows that nothing renders to.
+        // Call once after the flag is set, then call UpdatePlatformWindows() and
         // RenderPlatformWindowsDefault() once per frame after the main window's present.
         //
-        // `backend` must match the window backend ImGui's platform layer is driving, since what it
-        // leaves in ImGuiViewport::PlatformHandle differs between SDL3 and GLFW.
+        // `backend` must match the window backend that ImGui's platform layer drives, because the
+        // content of ImGuiViewport::PlatformHandle differs between SDL3 and GLFW.
         [[nodiscard]] Expected<void> EnableViewports(WindowBackend backend, VriFormat swapchainFormat);
 
-        // Undoes EnableViewports: waits the device idle and tears down every secondary viewport.
-        // The destructor calls it, so this is only needed to disable viewports while running.
+        // Undoes EnableViewports: waits for the device to idle and destroys every secondary
+        // viewport. The destructor calls it, so an explicit call is needed only to disable
+        // viewports while running.
         void DisableViewports() noexcept;
 
     private:
         void Reset() noexcept;
 
-        // ImGuiPlatformIO's Renderer_* hooks. Free-function signatures, so they reach the backend
-        // through s_viewportOwner.
+        // ImGuiPlatformIO's Renderer_* hooks. They have free-function signatures and reach the
+        // backend through s_viewportOwner.
         static void ViewportCreate(ImGuiViewport*);
         static void ViewportDestroy(ImGuiViewport*);
         static void ViewportSetSize(ImGuiViewport*, ImVec2);
@@ -106,8 +106,8 @@ namespace vrf
         VriImgui*         m_gui      = nullptr;
         VriDescriptor*    m_fontView = nullptr;
 
-        // Non-null only while viewports are enabled; the Renderer_* callbacks are free functions
-        // and reach the backend through this.
+        // Non-null only while viewports are enabled. The Renderer_* callbacks reach the backend
+        // through this pointer.
         static ImGuiBackend* s_viewportOwner;
         WindowBackend        m_viewportBackend {};
         VriFormat            m_viewportFormat {VriFormat_Unknown};

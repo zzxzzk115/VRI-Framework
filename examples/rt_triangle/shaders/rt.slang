@@ -1,6 +1,6 @@
 // Minimal ray-tracing pipeline: orthographic rays against one triangle.
-// Hits shade barycentrics, misses shade dark blue - enough to verify raygen /
-// miss / closest-hit dispatch through the SBT end-to-end.
+// Hits shade barycentrics and misses shade dark blue, which is sufficient to
+// verify raygen, miss and closest-hit dispatch through the SBT.
 import vsh;
 
 [[vk::binding(0, 0)]] RaytracingAccelerationStructure uScene;

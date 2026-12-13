@@ -73,10 +73,9 @@ namespace vrf::xr
             }
         }
 #else
-        // Silent fallback here cost an afternoon: with vrf_with_openxr=n the whole probe compiles
-        // away, so "--mode vr without --sim" ran the DESKTOP rig and looked like the headset/Meta XR
-        // Simulator had simply not been picked up. Nothing distinguished it from a failed probe
-        // because nothing was logged at all. Say it, and say the flag that fixes it.
+        // Without vrf_with_openxr the probe compiles to nothing, so a VR request would run the
+        // desktop rig with no indication of the cause. The warning states that OpenXR support
+        // is not built and names the option that enables it.
         if (desc.enableXr)
         {
             LogWarning("vrf::xr::VrDriver: built without OpenXR (vrf_with_openxr=n) - falling back to the "
@@ -186,9 +185,9 @@ namespace vrf::xr
     void VrDriver::Poll()
     {
 #if defined(VRF_WITH_OPENXR)
-        // A session can exit on its own (headset menu, the runtime quitting the app, or a prior
-        // RequestExit finishing). That ends VR, NOT the process: the app drops back to the desktop
-        // simulator rig and keeps running, and Enter VR is live again.
+        // A session can exit on its own (headset menu, the runtime quitting the app, or an
+        // earlier RequestExit completing). That ends VR but not the process: the app returns to
+        // the desktop simulator rig and VR can be entered again.
         if (m_impl->session && !m_impl->session->IsRunning())
         {
             LogInfo("vrf::xr::VrDriver: session ended - back on the simulator rig");

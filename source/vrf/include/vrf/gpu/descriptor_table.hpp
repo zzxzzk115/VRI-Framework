@@ -1,15 +1,16 @@
 /*
  * descriptor_table.hpp - an indexed descriptor table (its own descriptor set).
  *
- * Uses true hardware bindless - a runtime-sized, partially-bound descriptor array - when the
- * device supports it (VriDeviceDesc::hasBindless), and otherwise falls back to a fixed-capacity
- * descriptor array (the pattern non-bindless backends like Metal already use). Same API and same
- * shader either way: the shader indexes the array by an integer. On the fallback path every bound
- * slot must be a valid descriptor, so unwritten slots are filled with Desc::fallbackDescriptor on
- * Commit (mirroring a renderer that pads its material array with a 1x1 white texture).
+ * Uses hardware bindless (a runtime-sized, partially bound descriptor array) when the device
+ * supports it (VriDeviceDesc::hasBindless) and a fixed-capacity descriptor array otherwise, as
+ * non-bindless backends such as Metal require. The API and the shader are the same in both cases:
+ * the shader indexes the array by an integer. On the fixed-capacity path every slot must hold a
+ * valid descriptor, so Commit() fills unwritten slots with Desc::fallbackDescriptor, typically a
+ * 1x1 white texture.
  *
- * Wiring: declare a compatible set in your pipeline layout from Range()/RegisterSpace(), populate
- * with Write()/Add(), Commit(), then bind with CmdSetDescriptorSet(RegisterSpace(), DescriptorSet()).
+ * Usage: declare a compatible set in the pipeline layout from Range() and RegisterSpace(), populate
+ * the table with Write() or Add(), call Commit(), then bind with
+ * CmdSetDescriptorSet(RegisterSpace(), DescriptorSet()).
  */
 #pragma once
 
@@ -32,10 +33,10 @@ namespace vrf
         {
             VriDescriptorType   type {VriDescriptorType_Texture};
             uint32_t            capacity {1024};
-            uint32_t            registerSpace {0}; // the set index in the shader
+            uint32_t            registerSpace {0}; // set index in the shader
             uint32_t            baseRegister {0};  // binding within the set
             VriShaderStageFlags stages {VriShaderStage_AllGraphics | VriShaderStage_Compute};
-            VriTextureViewType  viewType {VriTextureViewType_2D}; // Texture ranges only (WebGPU bakes it)
+            VriTextureViewType  viewType {VriTextureViewType_2D}; // texture ranges only (static on WebGPU)
             VriDescriptor*      fallbackDescriptor {nullptr};     // fills unwritten slots on Commit
         };
 
@@ -43,7 +44,8 @@ namespace vrf
 
         [[nodiscard]] static Expected<DescriptorTable> Create(RenderDevice&, const Desc&);
 
-        // Stage a descriptor at an explicit index / append it. Effective after Commit().
+        // Write() stages a descriptor at an explicit index and Add() appends one. Staged entries
+        // take effect at Commit().
         void                   Write(uint32_t index, VriDescriptor* view);
         [[nodiscard]] uint32_t Add(VriDescriptor* view); // returns index, or Capacity() on overflow
         void                   Clear();                  // reset staged entries (keeps the GPU set)

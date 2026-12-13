@@ -1,4 +1,4 @@
--- framegraph_deferred: validation example for the vrf::fg framegraph module.
+-- framegraph_deferred: validation example for the vrf::fg frame graph module.
 -- Shader handling mirrors model_viewer: the cooked deferred.vshlib is committed;
 -- vrf_cook_shaders opts into re-cooking it from the .slang sources.
 
@@ -25,7 +25,7 @@ if has_config("vrf_cook_shaders") then
     rule_end()
 end
 
--- bin2c-embed the committed deferred.vshlib (same mechanism as model_viewer).
+-- Embeds the committed deferred.vshlib with bin2c (same mechanism as model_viewer).
 rule("vrf.embed_deferred_shaders")
     on_config(function (target)
         target:add("includedirs", path.join(target:autogendir(), "shaders"))

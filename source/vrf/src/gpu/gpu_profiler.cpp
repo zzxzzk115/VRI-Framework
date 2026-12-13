@@ -21,8 +21,8 @@ namespace vrf
         GpuProfiler out;
         out.m_markerDevice = &device;
 
-        // Disabled-but-valid on backends without timestamp queries (MoltenVK often reports none):
-        // callers use VRF_GPU_ZONE unconditionally and still receive tool markers.
+        // On backends without timestamp queries (MoltenVK often reports none) the profiler is valid
+        // but disabled, so VRF_GPU_ZONE can be used unconditionally and still emits tool markers.
         if (!collectTimestamps || device.Desc()->hasTimestampQueries == VRI_FALSE ||
             device.Desc()->timestampPeriodNanoseconds <= 0.0f)
         {
@@ -46,7 +46,7 @@ namespace vrf
             const VriQueryPoolDesc pd {.type = VriQueryType_Timestamp, .queryCount = out.m_maxQueries};
             if (const auto r = out.m_query.CreateQueryPool(device.Handle(), &pd, &slot.pool); !Succeeded(r))
             {
-                out.m_device = &device; // so Destroy() cleans up the slots created so far
+                out.m_device = &device; // lets Destroy() release the slots created so far
                 return MakeError(r, "GpuProfiler::Create", "CreateQueryPool failed");
             }
             const VriBufferDesc bd {.size           = static_cast<uint64_t>(out.m_maxQueries) * sizeof(uint64_t),
@@ -122,8 +122,9 @@ namespace vrf
         m_current  = frameIndex % static_cast<uint32_t>(m_slots.size());
         Slot& slot = m_slots[m_current];
 
-        // Resolve the results this slot copied on its previous submit (complete now: FrameStream::Begin
-        // waited on the slot's fence before returning). Read back BEFORE resetting the pool.
+        // Resolve the results this slot copied on its previous submit. They are complete, because
+        // FrameStream::Begin waited on the slot's fence before returning. The readback must precede
+        // the pool reset.
         m_results.clear();
         if (slot.pending)
         {
@@ -136,8 +137,8 @@ namespace vrf
                     {
                         continue; // unbalanced zone (missing EndZone)
                     }
-                    // Guard against a backend that leaves a timestamp unwritten/zero (some MoltenVK
-                    // pipeline stages): end < begin would underflow the unsigned subtraction.
+                    // Some backends leave a timestamp unwritten or zero (some MoltenVK pipeline
+                    // stages); end < begin would underflow the unsigned subtraction.
                     const uint64_t begin = ticks[rec.begin];
                     const uint64_t end   = ticks[rec.end];
                     const double   ms    = end > begin ? static_cast<double>(end - begin) * m_periodNs / 1.0e6 : 0.0;
@@ -148,7 +149,8 @@ namespace vrf
             slot.pending = false;
         }
 
-        // Fresh cycle: reset must precede any CmdWriteTimestamp (required on Vulkan, outside a pass).
+        // New cycle: the reset must precede any CmdWriteTimestamp and is recorded outside a render
+        // pass (required on Vulkan).
         m_query.CmdResetQueries(cmd, slot.pool, 0, m_maxQueries);
         slot.records.clear();
         slot.next = 0;

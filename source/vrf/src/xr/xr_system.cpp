@@ -183,7 +183,7 @@ namespace vrf::xr
             }
         }
 
-        // enable2 entry points are extension functions - resolve dynamically.
+        // enable2 entry points are extension functions and are resolved dynamically.
         auto load = [&](const char* name, auto& fp) {
             xrGetInstanceProcAddr(impl->instance, name, reinterpret_cast<PFN_xrVoidFunction*>(&fp));
         };

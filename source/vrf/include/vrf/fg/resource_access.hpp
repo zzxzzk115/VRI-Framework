@@ -1,10 +1,10 @@
 /*
- * resource_access.hpp - bit-packed resource access declarations for framegraph
+ * resource_access.hpp - bit-packed resource access declarations for frame graph
  * passes.
  *
  * A pass declares how it touches a resource by encoding one of these structs
  * into the 32-bit flags of FrameGraph::Builder::read()/write(). The encodings
- * (and their bit layout) mirror libvultra's framegraph so pass code ports
+ * and their bit layout mirror libvultra's frame graph, so pass code ports
  * across with no changes to its read/write call sites.
  */
 #pragma once
@@ -18,9 +18,9 @@ namespace vrf::fg
 {
     // Shader/transfer stages a binding is visible to. Combinable.
     //
-    // NOTE: the value is bit-packed into BindingInfo with kPipelineStageBits width
-    // (resource_access.cpp). Adding a flag past the top one requires widening that
-    // constant *and* kBindingInfoBits by the same amount.
+    // The value is bit-packed into BindingInfo with a width of kPipelineStageBits
+    // (resource_access.cpp). Adding a flag above the highest one requires widening both
+    // that constant and kBindingInfoBits by the same amount.
     enum class PipelineStage : uint32_t
     {
         Transfer          = 1u << 0,
@@ -32,7 +32,7 @@ namespace vrf::fg
         TessControlShader = 1u << 6,
         TessEvalShader    = 1u << 7,
         // For a buffer read as draw/dispatch arguments by CmdDraw*Indirect /
-        // CmdDispatchIndirect - the consumer is the command processor, not a shader.
+        // CmdDispatchIndirect; the consumer is the command processor, not a shader.
         DrawIndirect = 1u << 8,
     };
     [[nodiscard]] constexpr PipelineStage operator|(PipelineStage a, PipelineStage b)
@@ -44,7 +44,7 @@ namespace vrf::fg
         return static_cast<PipelineStage>(static_cast<uint32_t>(a) & static_cast<uint32_t>(b));
     }
 
-    // Single-plane image aspect (not a mask - one aspect per access).
+    // Single-plane image aspect (not a mask; one aspect per access).
     enum class ImageAspect : uint32_t
     {
         None = 0,

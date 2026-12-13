@@ -1,10 +1,10 @@
-// vrf compute_saxpy - headless validation of the ComputePipelineBuilder: a
-// SAXPY (y = a*x + y) compute shader from a cooked .vshlib, dispatched over two
-// storage buffers, then a readback that asserts every element transformed.
+// vrf compute_saxpy: headless validation of the ComputePipelineBuilder. A
+// SAXPY (y = a*x + y) compute shader from a cooked .vshlib is dispatched over two
+// storage buffers, and a readback asserts that every element was transformed.
 //
-// This is the compute counterpart to rt_triangle: it proves a compute pipeline
-// built by ComputePipelineBuilder binds storage buffers, takes a push constant,
-// dispatches, and writes device memory end to end.
+// Compute counterpart to rt_triangle: checks that a pipeline built by
+// ComputePipelineBuilder binds storage buffers, takes push constants,
+// dispatches, and writes device memory.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -63,7 +63,7 @@ int main()
     vrf::RenderDevice&      device = *deviceResult;
     const VriCoreInterface& core   = device.Core();
 
-    // ---- input data: x[i] = i, y[i] = 1000 -> expect a*i + 1000 -----------
+    // ---- input data: x[i] = i, y[i] = 1000; expected result a*i + 1000 ----
     constexpr float    kA = 2.0f;
     std::vector<float> x(kCount), y(kCount);
     for (uint32_t i = 0; i < kCount; ++i)
@@ -87,7 +87,7 @@ int main()
     core.CreateBufferView(device.Handle(), &xViewDesc, &xView);
     core.CreateBufferView(device.Handle(), &yViewDesc, &yView);
 
-    // ---- pipeline layout: set 0 { x SRV, y UAV } + push constant ----------
+    // ---- pipeline layout: set 0 { x SRV, y UAV } and push constants -------
     auto layoutInfo  = std::make_shared<vrf::fg::PipelineLayoutInfo>();
     layoutInfo->sets = {vrf::fg::PipelineLayoutInfo::Set {
         0,
@@ -123,7 +123,7 @@ int main()
         }
     }
 
-    // ---- compute pipeline via the new builder -----------------------------
+    // ---- compute pipeline via ComputePipelineBuilder ----------------------
     auto shadersResult = vrf::ShaderLibrary::LoadFromMemory(g_saxpyVshlib, sizeof(g_saxpyVshlib));
     if (!shadersResult)
     {
@@ -157,7 +157,7 @@ int main()
     };
     core.CreateBuffer(device.Handle(), &readbackDesc, &readback);
 
-    // ---- record: dispatch -> copy y to readback ----------------------------
+    // ---- record: dispatch, then copy y to the readback buffer -------------
     auto frameResult = vrf::Frame::Create(device);
     if (!frameResult)
     {
@@ -185,7 +185,7 @@ int main()
         const VriDispatchDesc dispatch {.x = (kCount + 63) / 64, .y = 1, .z = 1};
         core.CmdDispatch(cmd, &dispatch);
 
-        // storage-write -> transfer-read barrier before the copy.
+        // Barrier from storage write to transfer read before the copy.
         const VriBufferBarrierDesc barrier {
             .buffer = yBuffer,
             .before = {VriAccess_ShaderResourceStorageWrite, VriPipelineStage_ComputeShader},

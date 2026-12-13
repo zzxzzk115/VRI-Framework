@@ -274,7 +274,7 @@ namespace vrf::fg
     {
         device.Core().CmdEndRendering(cmd);
         // Attachment declarations are per-pass; the next pass's preWrite hooks
-        // start from a clean slate.
+        // start from an empty set.
         framebufferInfo.reset();
     }
 
@@ -341,7 +341,7 @@ namespace vrf::fg
             {
                 const auto& range = setLayout.ranges[rangeIndex];
 
-                auto& views = m_bindScratch; // reused per draw - no per-draw heap allocation
+                auto& views = m_bindScratch; // reused per draw; no per-draw heap allocation
                 views.clear();
                 views.reserve(range.descriptorNum);
                 for (uint32_t i = 0; i < range.descriptorNum; ++i)
