@@ -26,7 +26,7 @@ namespace vrf
         // Incremented when a loader changes what it produces from unchanged source bytes (transform
         // baking, attribute union, mip filter). Existing caches then miss and are baked again
         // instead of feeding stale geometry into a changed pipeline.
-        constexpr uint32_t kLoaderVersion  = 2;
+        constexpr uint32_t kLoaderVersion  = 3;
         constexpr uint64_t kFnvOffsetBasis = 1469598103934665603ull;
         constexpr uint64_t kFnvPrime       = 1099511628211ull;
 
