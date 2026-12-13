@@ -1,8 +1,8 @@
 /*
  * gpu_profiler.hpp - GPU timing via VRI timestamp queries (vri_ext_query.h).
  *
- * A capability the app composes into its own frame loop - deliberately decoupled from FrameStream
- * (vrf provides the capability; the app drives it with the FrameStream slot index):
+ * The profiler is independent of FrameStream. The application calls it from its own frame loop and
+ * passes the FrameStream slot index:
  *
  *   auto* cmd = frames.Begin();
  *   profiler.BeginFrame(cmd, frames.FrameIndex());   // resolves results from framesInFlight frames ago
@@ -11,10 +11,11 @@
  *   frames.Submit();
  *   for (const auto& z : profiler.Results()) ...      // last completed frame's spans, in record order
  *
- * Results lag by framesInFlight frames (read back only after the slot's fence, which
- * FrameStream::Begin already waited on - so no extra sync). BeginFrame/EndFrame must be called
- * OUTSIDE any render pass (they reset/copy query pools). Timestamp collection is disabled (Enabled()==false) on devices
- * without timestamp queries; zone methods still emit tool markers.
+ * Results lag by framesInFlight frames. They are read back after the slot's fence, which
+ * FrameStream::Begin has already waited on, so no further synchronisation is needed. BeginFrame and
+ * EndFrame reset and copy query pools and must therefore be called outside any render pass. On
+ * devices without timestamp queries, timestamp collection is disabled (Enabled() == false) and the
+ * zone methods still emit tool markers.
  */
 #pragma once
 
@@ -48,8 +49,8 @@ namespace vrf
         GpuProfiler(GpuProfiler&&) noexcept;
         GpuProfiler& operator=(GpuProfiler&&) noexcept;
 
-        // Succeeds even when the device lacks timestamp queries - the result is a disabled
-        // timestamp profiler; tool markers are still emitted by BeginZone/EndZone.
+        // Succeeds on devices without timestamp queries. The profiler then collects no timestamps,
+        // and BeginZone/EndZone still emit tool markers.
         [[nodiscard]] static Expected<GpuProfiler>
         Create(RenderDevice&, uint32_t framesInFlight, uint32_t maxZonesPerFrame = 64, bool collectTimestamps = true);
 
@@ -83,7 +84,7 @@ namespace vrf
             VriBuffer*          readback {nullptr};
             std::vector<Record> records;         // zones recorded into this slot this cycle (CPU side)
             uint32_t            next {0};        // next free query index
-            bool                pending {false}; // has unresolved results copied by a prior submit
+            bool                pending {false}; // results of a prior submit await resolution
         };
 
         RenderDevice*         m_markerDevice {nullptr};
@@ -98,8 +99,8 @@ namespace vrf
         std::vector<Zone>     m_results;
     };
 
-    // A tool marker independent of timestamp support, profiler creation and build mode.
-    // The device/interface and command buffer must outlive the scope.
+    // A tool marker that does not depend on timestamp support, profiler creation or build mode. The
+    // device interface and the command buffer must outlive the scope.
     class GpuDebugGroup
     {
     public:

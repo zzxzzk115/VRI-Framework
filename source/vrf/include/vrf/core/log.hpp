@@ -1,9 +1,9 @@
 /*
- * log.hpp - minimal logging with a default internal sink and an external override.
+ * log.hpp - minimal logging with a built-in sink and an external override.
  *
- * By default the framework logs to stderr (the built-in sink). An embedding app /
- * library can take over all framework + VRI backend/validation messages by
- * installing its own sink with SetLogSink - e.g. forwarding into spdlog:
+ * The framework logs to stderr by default. An embedding application or library can
+ * receive all framework and VRI backend/validation messages by installing its own
+ * sink with SetLogSink, for example to forward them into spdlog:
  *
  *     vrf::SetLogSink([logger](vrf::LogLevel level, std::string_view msg) {
  *         switch (level) {

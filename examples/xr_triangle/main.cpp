@@ -1,15 +1,15 @@
-// vrf xr_triangle - validation example for the vrf::xr module and the
-// probe-first / lazy-session architecture:
+// vrf xr_triangle: validation example for the vrf::xr module and its
+// probe-first, lazy-session architecture.
 //
-//   1. XrSystem::Probe() at startup. Success => the RenderDevice is created
-//      XR-compatible through the runtime's Vulkan creation hooks; failure (or
-//      --sim) => a plain device + SimStereoRig.
-//   2. The SAME multiview render path draws into whichever rig is active: one
-//      pass, viewMask 0b11, SV_ViewID tints left/right.
+//   1. XrSystem::Probe() runs at startup. On success the RenderDevice is created
+//      XR-compatible through the runtime's Vulkan creation hooks; on failure (or
+//      with --sim) a plain device and a SimStereoRig are used.
+//   2. One multiview render path draws into whichever rig is active: a single
+//      pass with viewMask 0b11, where SV_ViewID tints the left and right eye.
 //   3. XR mode: XrSession paces on xrWaitFrame and submits the projection
-//      layer. Sim mode: the eye array is composited side-by-side to a window.
+//      layer. Sim mode: the eye array is composited side by side to a window.
 //
-// Run with an OpenXR runtime (headset / Monado / Meta XR Simulator), or with
+// Run with an OpenXR runtime (headset, Monado, Meta XR Simulator), or with
 // --sim on any desktop.
 #include <chrono>
 #include <cstdio>
@@ -81,7 +81,7 @@ namespace
         return vrf::fg::PassPipeline {*pipeline, std::move(layoutInfo), false};
     }
 
-    // The single stereo pass both rigs share: clear + multiview triangle.
+    // Stereo pass shared by both rigs: clear, then the multiview triangle.
     void
     recordStereoPass(vrf::fg::RenderContext& rc, vrf::xr::StereoFrame& frame, const vrf::fg::PassPipeline& pipeline)
     {
@@ -116,7 +116,7 @@ int main(int argc, char** argv)
             forceSim = true;
     }
 
-    // ---- 1. probe FIRST, then create the device accordingly ---------------
+    // ---- 1. probe, then create the device accordingly ---------------------
 #if defined(VRF_WITH_OPENXR)
     std::optional<vrf::xr::XrSystem> xrSystem;
     if (!forceSim)
@@ -192,8 +192,8 @@ int main(int argc, char** argv)
 #if defined(VRF_WITH_OPENXR)
     if (xrSystem)
     {
-        // ---- XR mode: lazy session (here: immediately; an app would gate this
-        // on an "Enter VR" button), no desktop window. --------------------------
+        // ---- XR mode: lazy session, created immediately here (an application would
+        // gate it on an "Enter VR" control); no desktop window. ------------------
         auto sessionResult = vrf::xr::XrSession::Create(*xrSystem, device);
         if (!sessionResult)
         {
@@ -246,7 +246,7 @@ int main(int argc, char** argv)
     }
 #endif
 
-    // ---- simulation mode: SimStereoRig + side-by-side desktop composite -----
+    // ---- simulation mode: SimStereoRig and side-by-side desktop composite ---
     constexpr vrf::Extent2D kWindowExtent {1280, 640};
 
     vrf::WindowDesc windowDesc;
@@ -370,7 +370,7 @@ int main(int argc, char** argv)
 
         recordStereoPass(rc, frame, *stereoPipeline);
 
-        // Composite the 2-layer eye target side-by-side into the backbuffer.
+        // Composite the 2-layer eye target side by side into the backbuffer.
         rc.TransitionTexture(*frame.colorTarget,
                              {VriAccess_ShaderResourceRead, VriLayout_ShaderResource, VriPipelineStage_FragmentShader});
         auto& backbuffer = backbuffers[acquired.index];

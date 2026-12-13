@@ -125,7 +125,7 @@ namespace vrf
         out.compressed  = ddsktx_format_compressed(info.format);
         out.fileFormat  = LowerExtension(path) == "dds" ? TextureFileFormat::DDS : TextureFileFormat::KTX;
 
-        // Gather every subresource (layer x face x mip) into one blob + a locator table.
+        // Gather every subresource (layer x face x mip) into one blob and a locator table.
         for (int layer = 0; layer < numLayers; ++layer)
         {
             for (int face = 0; face < numFaces; ++face)
@@ -166,7 +166,7 @@ namespace vrf
         if (r != KTX_SUCCESS)
             return MakeError(std::string("LoadKtx2: ") + ktxErrorString(r));
 
-        // Transcode Basis-Universal payloads to plain RGBA8 so the result is directly uploadable.
+        // Transcode Basis-Universal payloads to plain RGBA8 so that the result can be uploaded.
         if (ktxTexture2_NeedsTranscoding(ktx))
         {
             const ktx_error_code_e t = ktxTexture2_TranscodeBasis(ktx, KTX_TTF_RGBA32, 0);
@@ -190,7 +190,7 @@ namespace vrf
         out.mipLevels   = mips;
         out.arrayLayers = layers * faces;
         out.isCubemap   = ktx->isCubemap != 0;
-        out.format      = VriFormat_RGBA8_UNORM; // after RGBA32 transcode (or already-RGBA8 KTX2)
+        out.format      = VriFormat_RGBA8_UNORM; // RGBA32 transcode output, or already RGBA8
         out.compressed  = false;
         out.fileFormat  = TextureFileFormat::KTX2;
 
@@ -235,7 +235,7 @@ namespace vrf
             return LoadKtxDds(path, out);
         if (ext == "ktx2")
             return LoadKtx2(path, out);
-        // png / jpg / jpeg / hdr and friends
+        // Remaining extensions (png, jpg, jpeg, hdr) are decoded by stb_image.
         return LoadImage(path, out);
     }
 } // namespace vrf

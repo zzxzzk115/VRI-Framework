@@ -1,16 +1,16 @@
-// vrf model viewer - loads an OBJ / glTF / GLB (or a procedural cube), uploads it through the
-// framework's CPU->GPU bridge, and renders it with textured PBR (metallic-roughness).
+// vrf model viewer: loads an OBJ / glTF / GLB (or a procedural cube), uploads it through the
+// framework's CPU-to-GPU bridge, and renders it with textured PBR (metallic-roughness).
 //
-// The mesh is uploaded into a COMPACT vertex buffer carrying only the attributes it has
+// The mesh is uploaded into a compact vertex buffer carrying only the attributes it has
 // (vrf::GpuVertexLayout). That layout drives both the pipeline's vertex inputs and the shader
-// VARIANT: the shader is a cooked vshadersystem library (mesh.vshlib, all VTX_HAS_* permutations
-// baked in), and vrf::ShaderLibrary resolves the variant matching the mesh's attributes. So a
-// mesh with no normals/tangents/uvs selects a shader with no such inputs - the framework does
-// NOT assume a fixed vertex. Each material gets a descriptor set (material UBO + baseColor /
-// metallic-roughness / emissive / occlusion / normal textures + a shared sampler).
+// variant: the shader is a cooked vshadersystem library (mesh.vshlib, all VTX_HAS_* permutations
+// baked in), and vrf::ShaderLibrary resolves the variant matching the mesh's attributes. A mesh
+// with no normals, tangents or uvs selects a shader with no such inputs; the framework does not
+// assume a fixed vertex format. Each material gets a descriptor set (material UBO, baseColor /
+// metallic-roughness / emissive / occlusion / normal textures, and a shared sampler).
 //
-// NOTE ON SHADING: the framework is a toolset and does not dictate a shading model - this
-// example brings its OWN PBR shader (mesh.slang) and reads the multi-model Material.
+// Shading: the framework does not prescribe a shading model. This example supplies its own
+// PBR shader (mesh.slang) and reads the multi-model Material.
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <cmath>
 #include <cstdio>
@@ -31,7 +31,7 @@
 #endif
 
 // The cooked shader variant library (shaders/mesh.vshlib) is embedded at build time by xmake's
-// utils.bin2c rule (see xmake.lua) - no committed byte-array header.
+// utils.bin2c rule (see xmake.lua); no byte-array header is committed.
 static const unsigned char g_meshVshlib[] = {
 #include "mesh.vshlib.h"
 };
@@ -78,14 +78,14 @@ namespace
         return glm::vec4(0.8f, 0.8f, 0.8f, 1.0f);
     }
 
-    // Extract PBR-MR UBO data + texture-slot indices from a Material; falls back to a plain
+    // Extracts PBR-MR UBO data and texture-slot indices from a Material; falls back to a plain
     // factor material for the other shading models.
     void FillMaterial(const vrf::Material& material, MaterialUBO& ubo, int texture[kTextureSlotCount])
     {
         for (int i = 0; i < kTextureSlotCount; ++i)
             texture[i] = -1;
-        // factors.w carries the alpha cutoff for MASK materials, or a negative sentinel otherwise -
-        // the shader discards below the cutoff only when it is >= 0 (so OPAQUE/BLEND never mask).
+        // factors.w carries the alpha cutoff for MASK materials, or a negative sentinel otherwise;
+        // the shader discards below the cutoff only when it is >= 0, so OPAQUE/BLEND never mask.
         const float maskCutoff = material.alphaMode == vrf::AlphaMode::Mask ? material.alphaCutoff : -1.0f;
         if (const auto* m = material.As<vrf::PbrMetallicRoughnessMaterial>())
         {
@@ -100,8 +100,8 @@ namespace
         }
         else if (const auto* m = material.As<vrf::UnlitMaterial>())
         {
-            // Unlit (e.g. KHR_materials_unlit, common in FBX->glTF exports): only a base color +
-            // its texture. Route it through the base-color slot as a matte surface so it shows.
+            // Unlit (e.g. KHR_materials_unlit, common in FBX-to-glTF exports): only a base color
+            // and its texture. It is routed through the base-color slot as a matte surface.
             ubo.baseColorFactor    = m->color;
             ubo.factors            = {0.0f, 1.0f, 1.0f, maskCutoff};
             ubo.emissiveFactor     = glm::vec4(0.0f);
@@ -210,13 +210,13 @@ int main(int argc, char** argv)
 #if defined(VRF_WITH_IMGUI)
     desc.imgui = true;
 #endif
-    // Request every optional feature best-effort so the startup capability dump
-    // (vrf::DescribeDevice) reports what the GPU/backend actually supports.
+    // Every optional feature is requested on a best-effort basis so the startup capability
+    // dump (vrf::DescribeDevice) lists what the device supports.
     desc.enabledFeatures = VriFeature_RayTracing | VriFeature_RayQuery | VriFeature_MeshShader | VriFeature_Bindless |
                            VriFeature_VariableShadingRate | VriFeature_OpacityMicromap | VriFeature_ExternalMemory |
                            VriFeature_LowLatency;
     // Backend selection (VRI_API=vulkan|d3d12|opengl|metal|webgpu, else Auto) is handled by
-    // vrf::Application, matching VRI's own convention - no per-example parsing needed.
+    // vrf::Application, following VRI's convention; the example does no parsing of its own.
     auto appResult = vrf::Application::Create(desc);
     if (!appResult)
     {
@@ -240,7 +240,7 @@ int main(int argc, char** argv)
     NFD::Guard nfdGuard;
 #endif
 
-    // ---- shared resources: sampler + default 1x1 textures for missing material slots ----
+    // ---- shared resources: sampler and default 1x1 textures for missing material slots ----
     VriSamplerDesc samplerDesc {};
     samplerDesc.magFilter     = VriFilter_Linear;
     samplerDesc.minFilter     = VriFilter_Linear;
@@ -271,7 +271,7 @@ int main(int argc, char** argv)
     vrf::GpuTexture white      = std::move(*whiteResult);
     vrf::GpuTexture flatNormal = std::move(*flatResult);
 
-    // ---- pipeline layout: push constants + descriptor set 0 (UBO + 5 textures + sampler) ----
+    // ---- pipeline layout: push constants and descriptor set 0 (UBO, 5 textures, sampler) ----
     std::vector<VriDescriptorRangeDesc> ranges;
     const auto                          addRange = [&](uint32_t reg, VriDescriptorType type) {
         VriDescriptorRangeDesc r {};
@@ -291,8 +291,8 @@ int main(int argc, char** argv)
     addRange(6, VriDescriptorType_Sampler);
 
     auto layoutResult = vrf::PipelineLayoutBuilder {}
-                            // register b1: the material CBV pins b0, so Slang puts the push
-                            // constant at b1 on D3D12 (ignored for Vulkan, which has no push register).
+                            // Register b1: the material CBV pins b0, so Slang places the push
+                            // constants at b1 on D3D12. Vulkan has no such register and ignores it.
                             .AddPushConstant(1, sizeof(PushConstants), VriShaderStage_Vertex | VriShaderStage_Fragment)
                             .AddDescriptorSet(0, ranges)
                             .Build(device);
@@ -308,7 +308,7 @@ int main(int argc, char** argv)
     Scene       scene;
     std::string status;
 
-    // ---- orbit camera (yaw/pitch around a target + zoom distance) + debug view ----
+    // ---- orbit camera (yaw/pitch around a target, zoom distance) and debug view ----
     float     camYaw      = 0.0f;
     float     camPitch    = 0.3f;
     float     camDistance = 3.0f;
@@ -361,8 +361,8 @@ int main(int argc, char** argv)
             status = "shader variant failed: " + (vs ? fs.error().message : vs.error().message);
             return;
         }
-        // Feed every backend blob the variant carries; the builder picks per active API. D3D12
-        // uses DXBC (SM5.1) - VRI reflects vertex input via D3DReflect, which reads DXBC.
+        // Every backend blob the variant carries is passed on; the builder picks per active API.
+        // D3D12 uses DXBC (SM5.1): VRI reflects vertex input via D3DReflect, which reads DXBC.
         const auto toVariants = [](const vrf::ResolvedShader& r) {
             vrf::ShaderVariants v {};
             v.spirv     = r.spirv;
@@ -513,7 +513,7 @@ int main(int argc, char** argv)
         const glm::vec3 eye   = computeEye();
         const glm::mat4 model = glm::mat4(1.0f);
         const glm::mat4 view  = glm::lookAt(eye, camTarget, glm::vec3(0, 1, 0));
-        // VRI is Y-up (negative-height viewport in the backend), so NO proj[1][1] flip.
+        // VRI is Y-up (negative-height viewport in the backend), so no proj[1][1] flip is applied.
         const float     nearZ = glm::max(camDistance * 0.01f, scene.radius * 0.01f);
         const float     farZ  = camDistance + scene.radius * 4.0f;
         const glm::mat4 proj  = glm::perspective(glm::radians(45.0f), aspect, nearZ, farZ);

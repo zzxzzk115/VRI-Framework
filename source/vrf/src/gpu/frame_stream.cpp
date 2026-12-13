@@ -84,8 +84,8 @@ namespace vrf
         const VriCoreInterface& c    = m_device->Core();
         Slot&                   slot = m_slots[m_slotIndex];
 
-        // Wait only for this slot's own previous submission - the other
-        // framesInFlight-1 frames stay in flight.
+        // Wait only for this slot's previous submission; the other framesInFlight-1 frames stay in
+        // flight.
         if (slot.submittedValue != 0)
         {
             VRF_ZONE("FrameStream::WaitSlot");

@@ -1,6 +1,6 @@
--- gaussian_splat: a 3D Gaussian Splatting renderer on the vrf framegraph
--- (instanced covariance-projected quads, premultiplied over-blend, CPU depth
--- sort, tonemap). Windowed; loads a .ply/.spz/.splat from argv[1] or generates
+-- gaussian_splat: a 3D Gaussian Splatting renderer on the vrf frame graph
+-- (instanced covariance-projected quads, premultiplied over-blend, GPU depth
+-- sort, direct present). Windowed; loads a .ply/.spz/.splat from argv[1] or generates
 -- a synthetic sphere. Set VRF_EXAMPLE_AUTO_EXIT for a timed headless run.
 
 if has_config("vrf_cook_shaders") then

@@ -6,7 +6,7 @@
  * device intact, so VR can be entered/exited repeatedly.
  *
  * One arraySize=2 stereo swapchain; each image is wrapped as a state-tracked
- * fg::Texture, so the framegraph renders into the XR target exactly like any
+ * fg::Texture, so the frame graph renders into the XR target like any
  * imported texture. BeginFrame pumps xrPollEvent, paces on xrWaitFrame, and
  * locates the per-eye views; EndFrame releases the image and submits the
  * projection layer.
@@ -36,7 +36,7 @@ namespace vrf::xr
         Idle,     // created, runtime not yet READY
         Running,  // between xrBeginSession and xrEndSession
         Stopping, // runtime asked to stop
-        Exiting,  // session/instance lost or exit requested - destroy the rig
+        Exiting,  // session/instance lost or exit requested; the rig should be destroyed
     };
 
     // Raw handles for app-side OpenXR extensions (eye tracking, hand tracking,
@@ -57,7 +57,7 @@ namespace vrf::xr
         XrSession(const XrSession&)            = delete;
         XrSession& operator=(const XrSession&) = delete;
 
-        // The device MUST have been created with the system's VulkanCreateHooks.
+        // The device must have been created with the system's VulkanCreateHooks.
         [[nodiscard]] static Expected<std::unique_ptr<XrSession>> Create(XrSystem&, RenderDevice&);
 
         [[nodiscard]] Expected<StereoFrame> BeginFrame() override;
@@ -71,7 +71,7 @@ namespace vrf::xr
 
         [[nodiscard]] SessionState State() const;
 
-        // Politely ask the runtime to end the session ("Exit VR" button); the
+        // Request that the runtime end the session (an "Exit VR" button); the
         // state machine then walks Stopping -> Exiting.
         void RequestExit();
 

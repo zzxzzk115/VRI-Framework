@@ -9,8 +9,9 @@
 
 namespace vrf
 {
-    // Record `record` on a throwaway command buffer, submit, and wait. Public (declared in
-    // upload.hpp) so callers can build acceleration structures / do one-off GPU work at load time.
+    // Record `record` on a transient command buffer, submit and wait. Declared in upload.hpp so
+    // that callers can build acceleration structures or perform other one-time GPU work at load
+    // time.
     void ImmediateSubmit(RenderDevice& device, const std::function<void(VriCommandBuffer*)>& record)
     {
         const VriCoreInterface& c = device.Core();
@@ -72,8 +73,8 @@ namespace vrf
             return buffer;
         }
 
-        // Texel-block geometry for buffer<->image copies: block dimensions in texels and bytes
-        // per block. Uncompressed formats are 1x1 blocks of `blockBytes` bytes per texel.
+        // Texel-block geometry for copies between buffers and images: block dimensions in texels
+        // and bytes per block. Uncompressed formats have 1x1 blocks of `blockBytes` bytes.
         struct FormatBlockInfo
         {
             uint32_t blockWidth  = 1;
@@ -145,11 +146,11 @@ namespace vrf
         const bool              hasTexCoords = mesh.texCoords0.size() == vcount;
         const bool              hasColors    = mesh.colors.size() == vcount;
         const bool              hasTangents  = mesh.tangents.size() == vcount;
-        // Carry a tangent whenever the mesh provides one, or can support normal mapping
-        // (normals + uvs) - in which case we generate it. Untextured meshes carry none.
+        // A tangent is stored whenever the mesh provides one or supports normal mapping (normals
+        // and UVs present), in which case it is generated. Untextured meshes carry none.
         const bool wantTangent = hasTangents || (hasNormals && hasTexCoords);
 
-        // The compact interleaved layout is driven by which attributes the mesh actually has.
+        // The compact interleaved layout follows from the attributes the mesh has.
         VertexAttribute mask = VertexAttribute::Position;
         if (hasNormals)
             mask |= VertexAttribute::Normal;
@@ -166,8 +167,9 @@ namespace vrf
             generated = GenerateTangents(mesh);
         const std::vector<glm::vec4>* tangents = hasTangents ? &mesh.tangents : (wantTangent ? &generated : nullptr);
 
-        // Interleave only the present attributes, tightly packed at layout.stride, via memcpy
-        // (offsets are 4-byte aligned but not necessarily naturally aligned for a float write).
+        // Interleave only the present attributes, tightly packed at layout.stride. memcpy is used
+        // because offsets are 4-byte aligned but not necessarily naturally aligned for a float
+        // write.
         std::vector<uint8_t> vertices(static_cast<size_t>(vcount) * layout.stride);
         for (size_t i = 0; i < vcount; ++i)
         {
@@ -213,11 +215,10 @@ namespace vrf
         const uint64_t vbSize     = vertices.size();
         const uint64_t ibSize     = mesh.indices.size() * sizeof(uint32_t);
 
-        // StorageBuffer alongside AccelerationBuildInput: a ray-traced hit shader reads the same
-        // vertices and indices the raster path draws, as a structured buffer. Without this the
-        // caller has to upload a SECOND, byte-identical copy just to get an SRV over it - measured
-        // at 521 MB of vertices and 154 MB of indices duplicated on an 8.5 M-vertex scene, on a
-        // card where the working set was already near the VRAM budget.
+        // StorageBuffer is added alongside AccelerationBuildInput so that a ray-traced hit shader
+        // can read, as a structured buffer, the same vertices and indices the raster path draws.
+        // Without it the caller would have to upload a second, byte-identical copy to obtain a
+        // shader resource view, which doubles the geometry memory of a large scene.
         const VriBufferUsageFlags rtUsage =
             rtAccelInput ? (VriBufferUsage_AccelerationBuildInput | VriBufferUsage_StorageBuffer) : 0;
         auto vertexBuffer = CreateDeviceBuffer(device, vbSize, VriBufferUsage_VertexBuffer | rtUsage);
@@ -314,8 +315,8 @@ namespace vrf
         const uint32_t arrayLayers = texture.arrayLayers > 0 ? texture.arrayLayers : 1;
         const bool     isArray     = arrayLayers > (texture.isCubemap ? 6u : 1u);
 
-        // Subresource list (fall back to a single mip-0 / layer-0 image when the loader
-        // didn't provide one - the stb / glTF fast path).
+        // Subresource list. When the loader provides none (the stb and glTF fast path), a single
+        // image at mip level 0, layer 0 is used.
         std::vector<TextureSubresource> subresources = texture.subresources;
         if (subresources.empty())
         {
@@ -329,7 +330,7 @@ namespace vrf
             subresources.push_back(single);
         }
 
-        // ---- create the destination texture with the full mip/layer/cube shape ----
+        // Create the destination texture with the full mip, layer and cube shape.
         VriTextureDesc td {};
         if (texture.isCubemap)
             td.type = isArray ? VriTextureType_CubeArray : VriTextureType_Cube;
@@ -348,8 +349,8 @@ namespace vrf
         if (c.CreateTexture(device.Handle(), &td, &gpuTexture) != VriResult_Success)
             return MakeError("UploadTexture: CreateTexture failed");
 
-        // ---- pack every subresource into one staging buffer with aligned offsets ----
-        // Vulkan requires a copy's bufferOffset to be a multiple of the texel-block size (and 4).
+        // Pack every subresource into one staging buffer with aligned offsets. Vulkan requires the
+        // bufferOffset of a copy to be a multiple of the texel-block size and of 4.
         const uint64_t copyAlignment = block.blockBytes < 4 ? 4 : block.blockBytes;
         struct StagedCopy
         {
@@ -393,7 +394,7 @@ namespace vrf
         }
 
         ImmediateSubmit(device, [&](VriCommandBuffer* cmd) {
-            // Undefined -> CopyDestination for every mip/layer (0 = all).
+            // Transition every mip level and layer from Undefined to CopyDestination (0 = all).
             VriTextureBarrierDesc toCopy {};
             toCopy.texture       = gpuTexture;
             toCopy.before.layout = VriLayout_Undefined;

@@ -1,5 +1,5 @@
 /*
- * light.hpp - a simple analytic light source (framework-level; loader-agnostic).
+ * light.hpp - analytic light source (loader-agnostic).
  */
 #pragma once
 

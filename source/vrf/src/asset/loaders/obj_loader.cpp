@@ -11,9 +11,9 @@ namespace vrf
 {
     namespace
     {
-        // Pack a (position, normal, texcoord) index triple into a dedup key. Indices are
-        // offset by +1 so -1 (absent) maps to 0; 21 bits each (up to ~2M of each) is ample
-        // for example assets.
+        // Pack a (position, normal, texcoord) index triple into a deduplication key. Indices are
+        // offset by +1 so that -1 (absent) maps to 0. Each index is stored in 21 bits, which
+        // covers about 2M distinct values per attribute.
         uint64_t VertexKey(const tinyobj::index_t& index)
         {
             const uint64_t v = static_cast<uint64_t>(index.vertex_index + 1) & 0x1FFFFF;

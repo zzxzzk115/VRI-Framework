@@ -45,7 +45,7 @@ namespace vrf
 
         float Opacity(const ofbx::Material& material)
         {
-            // OpenFBX v0.9 has no transparency accessor; retain the authored FBX property.
+            // OpenFBX has no transparency accessor; the authored FBX property is read directly.
             for (auto* group = material.element.getFirstChild(); group; group = group->getSibling())
             {
                 if (Text(group->getID()) != "Properties70")
@@ -100,7 +100,7 @@ namespace vrf
             std::error_code error;
             const auto      regularFile = [&](const fs::path& candidate) {
                 const bool regular = fs::is_regular_file(candidate, error);
-                // Missing authored paths still get the existing basename fallback.
+                // A missing path is not an error here; the caller then tries the basename.
                 if (error == std::errc::no_such_file_or_directory || error == std::errc::not_a_directory)
                     error.clear();
                 return regular;
@@ -155,8 +155,8 @@ namespace vrf
                 pbr.baseColorTexture         = refs[ofbx::Texture::DIFFUSE];
                 pbr.normalTexture            = refs[ofbx::Texture::NORMAL];
                 pbr.metallicRoughnessTexture = refs[ofbx::Texture::SPECULAR];
-                // Falcor does not consume this reserved channel. Bistro v5.2 has
-                // zero R throughout: binding it as glTF AO would black out ambient light.
+                // The R channel is reserved in the ORCA convention and can be zero throughout
+                // a scene; binding it as glTF occlusion would remove all ambient light.
                 pbr.metallicFactor  = pbr.metallicRoughnessTexture.Valid() ? 1.0f : 0.0f;
                 pbr.emissiveTexture = refs[ofbx::Texture::EMISSIVE];
                 pbr.emissiveFactor =
@@ -209,7 +209,7 @@ namespace vrf
                 return MakeError("LoadFbx: static import requires per-corner normals and UVs: " +
                                  std::string(source->name));
             const glm::dmat4 transform = Matrix(source->getGlobalTransform()) * Matrix(source->getGeometricMatrix());
-            // Normalize each column before taking the determinant/inverse: the raw
+            // Normalize each column before taking the determinant and inverse: the raw
             // determinant can overflow or underflow even for a well-conditioned scale.
             glm::dmat3 linear(transform);
             glm::dvec3 columnScale;
@@ -298,7 +298,8 @@ namespace vrf
         }
         if (mesh.positions.empty())
             return MakeError("LoadFbx: no mesh geometry");
-        // Finite input components can still overflow the float-space differences used by GenerateTangents.
+        // Finite input components can still overflow the float-space differences used by
+        // GenerateTangents.
         for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3)
         {
             const auto first = mesh.indices[i];
@@ -321,7 +322,7 @@ namespace vrf
                 return MakeError("LoadFbx: invalid tangent");
         }
         // GenerateTangents uses the imported UVs. Flipping V already reverses
-        // its bitangent, which compensates a DirectX map's negative green.
+        // its bitangent, which compensates for a DirectX map's negative green.
         if (options.directXNormalMaps != options.flipTexCoordY)
             for (auto& tangent : mesh.tangents)
                 tangent.w = -tangent.w;

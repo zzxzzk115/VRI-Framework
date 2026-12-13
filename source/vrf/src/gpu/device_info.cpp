@@ -26,7 +26,7 @@ namespace vrf
             }
         }
 
-        // Best-effort PCI vendor-ID -> name (matches the common desktop/mobile vendors).
+        // Map a PCI vendor ID to a name for the common desktop and mobile vendors.
         const char* VendorName(uint32_t vendorId)
         {
             switch (vendorId)
@@ -55,7 +55,7 @@ namespace vrf
 
         std::string Mib(uint64_t bytes) { return std::to_string(bytes / (1024ull * 1024ull)) + " MiB"; }
 
-        // Emit "labelPad: value" then a newline (two-space indent, aligned values).
+        // Emit "label: value" and a newline, with a two-space indent and aligned values.
         void Row(std::ostringstream& out, const char* label, const std::string& value)
         {
             out << "  " << label;
@@ -64,7 +64,7 @@ namespace vrf
             out << ": " << value << '\n';
         }
 
-        // Join names with ", ", wrapping to keep lines readable under a fixed indent.
+        // Join names with ", ", wrapping lines under a fixed indent.
         std::string WrapJoin(const std::vector<const char*>& names, std::size_t indent, std::size_t width)
         {
             std::string       result;
@@ -135,7 +135,7 @@ namespace vrf
             core.push_back("tessellation");
         Row(out, "Shaders", WrapJoin(core, 18, 96));
 
-        // Optional feature matrix (only the supported ones are listed).
+        // Optional features; only the supported ones are listed.
         std::vector<const char*> feats;
         auto                     add = [&](VriBool has, const char* name) {
             if (has)

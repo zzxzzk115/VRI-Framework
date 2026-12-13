@@ -1,9 +1,9 @@
 -- Build rules shared by the standalone build and embedding consumers.
 
--- Link only the Vulkan loader (vulkan-1 / libvulkan). Ported verbatim from VRI:
--- when a downstream target consumes the `vri` *package*, VRI's own loader link
+-- Link only the Vulkan loader (vulkan-1 / libvulkan). The rule is the same as in VRI:
+-- when a downstream target consumes the `vri` package, VRI's own loader link
 -- does not cross the package boundary, so the consumer must link the loader. The
--- vri headers come from the vulkan-headers package; this rule locates + links the
+-- vri headers come from the vulkan-headers package; this rule locates and links the
 -- loader from the installed Vulkan SDK. https://github.com/xmake-io/xmake-repo/issues/3962
 rule("vulkansdk")
     on_config(function (target)
@@ -40,10 +40,10 @@ rule("vulkansdk")
                 return
             end
 
-            -- Linux: the loader must resolve vk* symbols from the vri PACKAGE (libvri.a), which
-            -- appear LATE in the link line. A full-path link placed before those package libs is
-            -- dropped by ld's default --as-needed -> undefined vk* refs. Add it as a trailing
-            -- syslink (+ linkdir) instead, which xmake emits after the package libs.
+            -- Linux: the loader must resolve vk* symbols from the vri package (libvri.a), which
+            -- appears late in the link line. A full-path link placed before the package libraries
+            -- is dropped by ld's default --as-needed, leaving undefined vk* references. A syslink
+            -- with a linkdir is emitted by xmake after the package libraries.
             if target:is_plat("linux") then
                 target:add("linkdirs", vulkansdk.linkdirs[1], { public = true })
                 target:add("syslinks", util, { public = true })
@@ -54,11 +54,11 @@ rule("vulkansdk")
             local lib_path = path.join(vulkansdk.linkdirs[1], lib_name .. suffix)
 
             -- macOS: an absolute path in `links` is emitted as `-L<sdk>/lib -lvulkan`, and that
-            -- linkdir lands BEFORE the package linkdirs. The macOS Vulkan SDK also ships
-            -- libglslang.a / libSPIRV.a, so the SDK's copies then win `-lglslang` / `-lSPIRV`
-            -- over the glslang package's - and the SDK's SPIRV was built with ENABLE_OPT, so the
-            -- link dies on ~20 undefined spvtools:: symbols the package never asked for. Pass the
-            -- dylib's absolute path straight to the linker instead; no -L, nothing shadowed.
+            -- linkdir precedes the package linkdirs. The macOS Vulkan SDK also ships libglslang.a
+            -- and libSPIRV.a, which then shadow the glslang package's libraries for `-lglslang`
+            -- and `-lSPIRV`. The SDK's SPIRV is built with ENABLE_OPT, so the link fails on
+            -- undefined spvtools:: symbols. Passing the dylib's absolute path to the linker adds
+            -- no -L and shadows nothing.
             if target:is_plat("macosx") then
                 target:add("ldflags", lib_path, { force = true, public = true })
                 return

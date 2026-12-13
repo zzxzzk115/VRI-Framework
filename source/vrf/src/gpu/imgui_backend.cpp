@@ -87,9 +87,9 @@ namespace vrf
 
     namespace
     {
-        // ImDrawData is per-list buffers with list-relative offsets; VriImguiDrawData is one buffer
-        // each with global offsets. Shared by the main window and every detached viewport, which is
-        // why it takes its output containers rather than writing members.
+        // ImDrawData holds per-list buffers with list-relative offsets; VriImguiDrawData holds one
+        // buffer of each kind with global offsets. The function is shared by the main window and
+        // every detached viewport, so it writes to caller-supplied containers instead of members.
         void FlattenDrawData(ImDrawData*                       drawData,
                              std::vector<VriImguiVertex>&      vertices,
                              std::vector<uint16_t>&            indices,
@@ -98,8 +98,6 @@ namespace vrf
                              const uint32_t                    framebufferWidth,
                              const uint32_t                    framebufferHeight)
         {
-            // Flatten ImDrawData (per-list buffers + list-relative offsets) into the
-            // neutral VriImguiDrawData (one buffer each, global offsets).
             vertices.clear();
             indices.clear();
             commands.clear();
@@ -203,14 +201,15 @@ namespace vrf
             m_api.FreeImguiTexture(m_gui, textureView);
         }
     }
-    // ---- multi-viewport ------------------------------------------------------------------
+    // Multi-viewport support
     //
     // ImGui's platform backend creates the detached OS windows; these hooks give each one a
-    // swapchain and the command machinery to draw into it. RenderPlatformWindowsDefault() drives
+    // swapchain and the command machinery to draw into it. RenderPlatformWindowsDefault() invokes
     // them once per extra window per frame.
     //
-    // Everything here is per viewport, including the staging: sharing the main window's would let
-    // one window's geometry clobber another's between the copy and the draw.
+    // All state here is per viewport, including the staging buffers: sharing the main window's
+    // staging would allow one window's geometry to overwrite another's between the copy and the
+    // draw.
 
     ImGuiBackend* ImGuiBackend::s_viewportOwner = nullptr;
 
@@ -259,8 +258,8 @@ namespace vrf
         {
             VriSwapChainDesc desc {};
             desc.window = *handle;
-            // Presented on the same queue as the main window: a second present queue would need its
-            // own synchronisation with no benefit for UI-only windows.
+            // Presented on the same queue as the main window. A second present queue would need its
+            // own synchronisation and brings no benefit for UI-only windows.
             desc.queue       = device.GraphicsQueue();
             desc.format      = owner->m_viewportFormat;
             desc.width       = data->width;
@@ -413,10 +412,10 @@ namespace vrf
         submit.signalFences     = &signal;
         submit.signalFenceNum   = 1;
         device.Core().QueueSubmit(device.GraphicsQueue(), &submit);
-        // Waited immediately: the allocator and the staging are single-buffered per viewport, so
-        // the next frame cannot start recording until this one has been consumed. UI windows are
-        // cheap enough that the stall does not show, and double-buffering them would mean tracking
-        // frames-in-flight per detached window.
+        // The wait is immediate because the allocator and the staging buffers are single-buffered
+        // per viewport, so the next frame cannot start recording until this one has been consumed.
+        // The stall is negligible for UI windows, and double buffering would require tracking
+        // frames in flight per detached window.
         device.Core().Wait(data->fence, data->frame);
         device.Core().DestroyDescriptor(backbufferView);
     }
@@ -458,10 +457,10 @@ namespace vrf
     {
         if (!m_viewportsEnabled)
             return;
-        // A host that destroys the ImGui context before this backend has already had its secondary
-        // windows torn down - DestroyContext runs DestroyPlatformWindows itself, with our hooks
-        // still registered - so there is nothing left to do and every ImGui call below would touch
-        // freed state. This ran as a crash on exit before the guard.
+        // If the host destroyed the ImGui context before this backend, the secondary windows are
+        // already gone: DestroyContext runs DestroyPlatformWindows itself while the hooks are still
+        // registered. Nothing remains to be done, and any ImGui call below would access freed
+        // state.
         if (ImGui::GetCurrentContext() == nullptr)
         {
             m_viewportsEnabled = false;
@@ -469,7 +468,8 @@ namespace vrf
                 s_viewportOwner = nullptr;
             return;
         }
-        // Destroys every secondary window through ViewportDestroy, which waits the device idle.
+        // Destroys every secondary window through ViewportDestroy, which waits for the device to
+        // idle.
         ImGui::DestroyPlatformWindows();
 
         ImGuiPlatformIO& platform       = ImGui::GetPlatformIO();

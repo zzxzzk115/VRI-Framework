@@ -1,9 +1,9 @@
-// Bufferless triangle in Slang. One module, two entry points (vertexMain +
+// Bufferless triangle in Slang. One module, two entry points (vertexMain and
 // fragmentMain); the SPIR-V blob (triangle_spv.h) is referenced twice with the
 // entry-point name. Vendored from VRI's shader library.
 //
-// Regenerate the SPIR-V blob with the Vulkan SDK's slangc (offline; committed so
-// the example needs no shader toolchain at build time):
+// The SPIR-V blob is committed so the example needs no shader toolchain at build
+// time. To regenerate it offline with the Vulkan SDK's slangc:
 //   slangc triangle.slang -target spirv -entry vertexMain -stage vertex \
 //          -entry fragmentMain -stage fragment -o triangle.spv
 //   (then hex-dump triangle.spv into the g_triangleSpv[] array in triangle_spv.h)

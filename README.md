@@ -4,21 +4,21 @@
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-blue.svg)](https://en.cppreference.com/w/cpp/23)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**High-level rendering capabilities over [VRI](https://github.com/zzxzzk115/VRI), a
-cross-API Render Hardware Interface.**
+High-level rendering capabilities over [VRI](https://github.com/zzxzzk115/VRI), a
+cross-API render hardware interface (RHI).
 
-VRI-Framework (`vrf`) is the reusable layer between a raw RHI and a renderer. It turns
-VRI's C ABI into a modern C++23 toolkit — RAII resources, a framegraph, GPU profiling,
-multi-queue submission, a bindless descriptor table, a ray-tracing stack, and an OpenXR
-lifecycle — that an application or engine composes into **its own** renderer.
+VRI-Framework (`vrf`) is the reusable layer between a raw RHI and a renderer. It wraps
+VRI's C ABI in a C++23 library that provides RAII resources, a frame graph, GPU profiling,
+multi-queue submission, a bindless descriptor table, a ray-tracing stack and an OpenXR
+lifecycle. An application or engine composes these parts into its own renderer.
 
-> **It is not a renderer and not a game engine.** `vrf` ships no frame pipeline, scene
-> graph, material runtime, or shading model. It provides the building blocks; *you* own
-> the passes, the scene, and the shaders. Think of it as *Vulkan + VMA + a framegraph
-> library*, unified behind one clean C++ API and portable across VRI's backends.
+`vrf` is not a renderer and not a game engine. It ships no frame pipeline, scene graph,
+material runtime or shading model. It provides the building blocks; the application owns
+the passes, the scene and the shaders. Its scope corresponds to Vulkan, VMA and a frame
+graph library behind one C++ API that is portable across VRI's backends.
 
-Errors surface as `vrf::Expected<T>` (`std::expected<T, Error>`) — no exceptions in the
-API surface — and every GPU object is move-only RAII.
+Errors are returned as `vrf::Expected<T>` (`std::expected<T, Error>`); the API does not
+throw exceptions. Every GPU object is move-only and managed by RAII.
 
 ---
 
@@ -31,55 +31,55 @@ Offline GPU Gaussian splatting of the hornedlizard SPZ fixture (786,233 splats),
 ## Capabilities
 
 ### Core
-- `Expected<T>` / `Error` result type and `MakeError` helpers — one consistent error model.
+- `Expected<T>` / `Error` result type and `MakeError` helpers, forming one error model.
 - Settable log sink (route into spdlog, a file, …), glm math aliases, `Extent2D`.
 - CPU profiling zones (`VRF_ZONE`) that compile to nothing without Tracy.
 
 ### Platform
-- Abstract `Window` with **SDL3** and **GLFW** backends, yielding a `VriWindowHandle`.
+- Abstract `Window` with SDL3 and GLFW backends, yielding a `VriWindowHandle`.
 
-### GPU — RHI capabilities
-- **Device & presentation** — `RenderDevice` (graphics + **compute/transfer queues**),
+### GPU: RHI capabilities
+- **Device and presentation**: `RenderDevice` (graphics, compute and transfer queues),
   `Swapchain`, single-shot `Frame` and N-frames-in-flight `FrameStream` (timeline-synced).
-- **RAII handles** — `Unique<T>` owns raw `Vri*` resources (`UniqueBuffer`/`Texture`/
+- **RAII handles**: `Unique<T>` owns raw `Vri*` resources (`UniqueBuffer`/`Texture`/
   `Descriptor`/`Pipeline`/…); implicit `T*` conversion for VRI calls, freed on scope exit.
-- **Fluent builders** — `GraphicsPipelineBuilder`, `ComputePipelineBuilder`,
+- **Fluent builders**: `GraphicsPipelineBuilder`, `ComputePipelineBuilder`,
   `PipelineLayoutBuilder`, `BufferBuilder`, `TextureBuilder`, with backend-agnostic
-  `ShaderVariants` (SPIR-V / WGSL / D3D12) so pipelines aren't locked to one API.
-- **Shaders** — `ShaderLibrary` resolves offline-cooked `.vshlib` variants; attribute-driven
+  `ShaderVariants` (SPIR-V / WGSL / D3D12), so that pipelines are not tied to one API.
+- **Shaders**: `ShaderLibrary` resolves offline-cooked `.vshlib` variants; attribute-driven
   `GpuVertexLayout` selects the matching `VTX_HAS_*` permutation from a mesh's layout.
-- **Descriptor table** — `DescriptorTable`: an indexed set that uses true hardware **bindless**
-  (runtime-sized, partially-bound array) when the device supports it, and a fixed-capacity
-  array otherwise — same API and shader either way.
-- **Caches** — a generic desc-keyed `ResourceCache` of RAII handles (keyed by value, not by a
+- **Descriptor table**: `DescriptorTable` is an indexed set that uses hardware bindless
+  (a runtime-sized, partially-bound array) when the device supports it, and a fixed-capacity
+  array otherwise. The API and the shader are the same in both cases.
+- **Caches**: a generic desc-keyed `ResourceCache` of RAII handles (keyed by value, not by a
   hash, so no collision aliasing) and `SamplerCache` on top of it.
-- **GPU profiling** — `GpuProfiler`: nestable `VRF_GPU_ZONE(cmd, name)` timestamp zones with
-  per-frame readback; no-op on backends without timestamp queries.
-- **Ray tracing** — `Blas`/`Tlas` (split create/build for per-frame TLAS rebuilds),
-  `RayTracingPipeline` + builder (owns the SBT), over VRI's ray-tracing extension.
-- **Uploads & readback** — `UploadMesh`/`UploadTexture`, `ImmediateSubmit`, `ReadbackTexture`
+- **GPU profiling**: `GpuProfiler` provides nestable `VRF_GPU_ZONE(cmd, name)` timestamp zones
+  with per-frame readback; it is a no-op on backends without timestamp queries.
+- **Ray tracing**: `Blas`/`Tlas` (split create/build for per-frame TLAS rebuilds),
+  `RayTracingPipeline` and its builder (owns the SBT), over VRI's ray-tracing extension.
+- **Uploads and readback**: `UploadMesh`/`UploadTexture`, `ImmediateSubmit`, `ReadbackTexture`
   / `SaveTextureToPng`.
-- **UI** — a native `Hud` (stb_easy_font, no ImGui dependency) for in-game / VR overlays, plus
+- **UI**: a native `Hud` (stb_easy_font, no ImGui dependency) for in-game / VR overlays, and
   an optional `ImGuiBackend` for host-driven frame loops.
 
-### Framegraph (`fg`)
+### Frame graph (`fg`)
 - Resource types (`fg::Texture`/`fg::Buffer`) that track their own `VriAccessLayoutStage` and
   emit explicit barriers, driven by packed per-pass access declarations.
-- `RenderContext` — dynamic rendering, descriptor-set allocation/binding, multiview/stereo.
-- `TransientResources` — desc-keyed pooling with idle eviction; `importTexture` brings external
+- `RenderContext`: dynamic rendering, descriptor-set allocation/binding, multiview/stereo.
+- `TransientResources`: desc-keyed pooling with idle eviction; `importTexture` brings external
   (swapchain / XR / history) targets into a frame's graph.
 
 ### XR / VR
 - `StereoRig` interface with two implementations: `SimStereoRig` (desktop emulation) and
   `XrSession` (a live OpenXR session as a 2-layer stereo target).
-- `VrDriver` — a single façade over the whole OpenXR lifecycle (runtime probe, device-creation
-  hooks, session enter/exit, sim fallback), so app code never touches OpenXR types.
+- `VrDriver`: a single façade over the OpenXR lifecycle (runtime probe, device-creation
+  hooks, session enter/exit, sim fallback), so that application code does not use OpenXR types.
 - OpenXR is opt-in (`vrf_with_openxr`); without it, stereo modes run on the simulator rig.
 
 ### Assets & loaders
 - Loader-agnostic SoA `Mesh`, a multi-shading-model `Material` (`std::variant` over Unlit /
   PBR-MetallicRoughness / PBR-SpecularGlossiness / Phong), `Texture`, `Light`, `GaussianSplat`.
-- Raw loaders (file → data, third-party headers confined to `.cpp`): `LoadObj`, `LoadGltf`,
+- Raw loaders (file to data, third-party headers confined to `.cpp`): `LoadObj`, `LoadGltf`,
   `LoadImage` (png/jpg/hdr), `LoadKtxDds` (DDS + KTX1), opt-in `LoadKtx2` (libktx)
   and `LoadFbx` (OpenFBX). FBX bakes static node/geometric transforms, keeps source
   axes, optionally converts units to meters, and preserves compressed DDS mip chains.
@@ -87,17 +87,17 @@ Offline GPU Gaussian splatting of the hornedlizard SPZ fixture (786,233 splats),
   embedded-texture extraction and arbitrary polygon tessellation are not implemented.
   `FbxMaterialConvention::OrcaMetallicRoughness` is explicit, so ordinary Phong
   FBX files are not misinterpreted as ORCA materials. `LoadFbx` is called directly;
-  the glTF/OBJ bake-cache dispatcher is unchanged.
+  the glTF/OBJ bake-cache dispatcher does not handle FBX.
 - [`LoadModelCached`](docs/asset_cache.md) shares generated tangents and textures by content;
   direct SIMD BC7 encoding avoids the UASTC intermediate. Whole-mesh caching remains opt-in.
-- **3D Gaussian Splatting** via the vendored **GaussForge** (+ Niantic spz) stack — `LoadGaussianSplat`
+- **3D Gaussian splatting** via the vendored GaussForge (with Niantic spz) stack: `LoadGaussianSplat`
   dispatches by extension across `.ply` / `.compressed.ply` / `.spz` / `.splat` / `.ksplat`
-  (the `.sog` WebP-container format is trimmed out, matching the reference build).
+  (the `.sog` WebP-container format is not included, matching the reference build).
 
 ### App
-- `Application` — a batteries-included window + present loop (used by the examples).
-- `RenderModule` — the embeddable render layer (device + swapchain + frame + depth) driven by a
-  host engine's own window and loop; owns neither the window nor the loop.
+- `Application`: a window and present loop, used by the examples.
+- `RenderModule`: the embeddable render layer (device, swapchain, frame and depth) driven by a
+  host engine's own window and loop; it owns neither the window nor the loop.
 
 ---
 
@@ -115,13 +115,13 @@ vrf::UniqueBuffer vbo {*device, *vrf::BufferBuilder{}
 // ...freed automatically; no manual Destroy.
 ```
 
-See `examples/` for complete programs (triangle, deferred framegraph, ray tracing, compute,
+See `examples/` for complete programs (triangle, deferred frame graph, ray tracing, compute,
 OpenXR, gaussian splatting).
 
 ## Building
 
 Requires [xmake](https://xmake.io). Dependencies (including the `vri` package) resolve from the
-author's xmake-repo, already wired in `xmake.lua`.
+author's xmake-repo, which `xmake.lua` registers.
 
 ```sh
 xmake f -c                       # configure (Vulkan backend by default)
@@ -136,7 +136,7 @@ xmake run vrf_example_triangle
 | `vrf_window_sdl3` / `vrf_window_glfw` | `true` | Window backends |
 | `vrf_backend_vulkan` | `true` | Reference VRI backend |
 | `vrf_backend_gl` / `_wgpu` / `_d3d12` / `_metal` | `false` | Opt-in VRI backends |
-| `vrf_with_openxr` | `false` | OpenXR (VR/stereo) support — Vulkan only |
+| `vrf_with_openxr` | `false` | OpenXR (VR/stereo) support, Vulkan only |
 | `vrf_with_imgui` | `true` | Dear ImGui backend |
 | `vrf_with_tracy` | `false` | Tracy CPU profiling zones |
 | `vrf_loader_ktx2` | `false` | KTX2 texture loader (libktx; heavy) |
@@ -157,8 +157,8 @@ VRF_WINDOW=glfw xmake run vrf_example_model_viewer                      # window
 
 ## Examples
 
-`triangle` · `rt_triangle` · `xr_triangle` · `model_viewer` (OBJ/glTF) · `framegraph_deferred` ·
-`compute_saxpy` · `compute_rayquery` · `rt_inpaint` · `gaussian_splat` · `gaussian_rt`
+`triangle`, `rt_triangle`, `xr_triangle`, `model_viewer` (OBJ/glTF), `framegraph_deferred`,
+`compute_saxpy`, `compute_rayquery`, `rt_inpaint`, `gaussian_splat`, `gaussian_rt`
 (run as `vrf_example_<name>`).
 
 ### Offline Gaussian splat rendering
@@ -197,7 +197,7 @@ source/vrf/include/vrf/
   gpu/        RenderDevice, Swapchain, Frame/FrameStream, RenderModule, RAII handles,
               builders/, DescriptorTable, SamplerCache/ResourceCache, GpuProfiler,
               ray tracing, HUD, ImGui backend, uploads, screenshot, shader library
-  fg/         framegraph — resource state tracking, RenderContext, transient pooling
+  fg/         frame graph: resource state tracking, RenderContext, transient pooling
   xr/         StereoRig (sim + OpenXR), VrDriver, stereo math
   asset/      mesh, material, texture, light, gaussian_splat, loaders/
   app/        Application (RenderModule lives in gpu/)
@@ -207,15 +207,15 @@ tests/        doctest suite (GPU cases self-skip without a device)
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
 
 ## Nsight / RenderDoc annotations in Release
 
 `GpuProfiler::BeginZone` / `EndZone` emit nested VRI tool markers in Debug and
 Release, independently of timestamp availability and query capacity.
 `GpuProfiler::Create(device, framesInFlight, maxZones, false)` disables timestamps
-while keeping markers. `Enabled()` reports timestamp collection only; call zone
-methods unconditionally when you want annotations. `GpuDebugGroup` provides a
+while keeping markers. `Enabled()` reports timestamp collection only; call the zone
+methods unconditionally to obtain annotations. `GpuDebugGroup` provides a
 standalone RAII marker with no profiler or timestamp allocation.
 
 Pipeline builders accept `SetDebugName("pass / variant")`; `ResolvedShader::debugName`

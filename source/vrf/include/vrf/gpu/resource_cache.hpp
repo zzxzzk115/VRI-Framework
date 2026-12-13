@@ -1,11 +1,11 @@
 /*
  * resource_cache.hpp - a generic desc-keyed cache of RAII GPU resources.
  *
- * The reusable caching form behind SamplerCache (and, later, pipeline / pipeline-layout caches):
- * GPU objects that are immutable and requested repeatedly with identical state get created once
- * and shared. Keyed by the KEY ITSELF (with real hash + equality) - not by a precomputed hash
- * value, which would let a hash collision silently return the wrong resource - and it owns the
- * handles as vrf::Unique<T>, so Clear()/destruction free them with no hand-written loop.
+ * The general form behind SamplerCache: immutable GPU objects that are requested repeatedly with
+ * identical state are created once and shared. The cache is keyed by the key itself, with a hash
+ * and an equality predicate, rather than by a precomputed hash value, since a hash collision would
+ * then return the wrong resource. Handles are owned as vrf::Unique<T>, so Clear() and destruction
+ * free them.
  *
  *   ResourceCache<SamplerKey, VriDescriptor> cache {device};
  *   VriDescriptor* s = cache.GetOrCreate(key, [&]() -> Expected<VriDescriptor*> { ...create... });
@@ -23,8 +23,8 @@ namespace vrf
 {
     class RenderDevice;
 
-    // FNV-1a over a trivially-copyable POD's bytes - a convenience for building key hashers.
-    // (Equality must still compare the bytes; the hash only buckets.)
+    // FNV-1a over the bytes of a trivially copyable type, for building key hashers. Equality must
+    // still compare the bytes; the hash only selects the bucket.
     template<class T>
     [[nodiscard]] inline size_t HashPodBytes(const T& value) noexcept
     {

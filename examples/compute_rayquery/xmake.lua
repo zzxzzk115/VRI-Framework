@@ -1,6 +1,6 @@
--- compute_rayquery: inline ray tracing (RayQuery) validation. Headless: a
--- one-triangle TLAS traced by a compute shader, gated on hasRayQuery so it runs
--- on the Metal backend too. The inline counterpart to rt_triangle.
+-- compute_rayquery: headless validation of inline ray tracing (RayQuery). A compute
+-- shader traces a TLAS holding one procedural AABB. Gated on hasRayQuery, so it also
+-- runs on the Metal backend. The inline counterpart to rt_triangle.
 
 if has_config("vrf_cook_shaders") then
     rule("vrf.cook_compute_rayquery_shaders")

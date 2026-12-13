@@ -1,19 +1,19 @@
-// vrf gaussian_splat - a real 3D Gaussian Splatting renderer on the vrf
-// framegraph: each splat is an instanced quad expanded to its projected 2D
-// covariance ellipse, gaussian-weighted, premultiplied over-blended back-to-
-// front into a color target, then presented directly. This is the core EWA
-// splat raster (Zwicker et al.).
+// vrf gaussian_splat: a 3D Gaussian Splatting renderer on the vrf frame graph.
+// Each splat is an instanced quad expanded to its projected 2D covariance
+// ellipse, gaussian-weighted, premultiplied over-blended back to front into a
+// color target, then presented directly. This is the EWA splat rasterizer
+// (Zwicker et al.).
 //
 // Color is display-referred: SH DC -> 0.5 + C0*dc is already the sRGB display
 // value (as in NVIDIA vk_gaussian_splatting), so the present pass copies it
-// straight through - NO tonemapping (Reinhard would desaturate/wash it out).
+// unchanged; a tonemapping operator would desaturate it.
 //
 // View-dependent SH (bands 0-3) is evaluated per splat. Depth ordering is a
-// GPU counting sort over 16-bit quantized depth (splat_sort.* + the new
-// ComputePipelineBuilder), recorded before the raster each frame - no CPU sort.
+// GPU counting sort over 16-bit quantized depth (sort_*.slang, built with the
+// ComputePipelineBuilder), recorded before the raster pass each frame.
 // Loads a .ply/.spz/.splat from argv[1], else generates a synthetic sphere.
 //
-// Set VRF_EXAMPLE_AUTO_EXIT to run a few seconds and quit (CI/verification).
+// VRF_EXAMPLE_AUTO_EXIT runs a few seconds and quits.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -55,7 +55,7 @@ namespace
 
     constexpr float kShC0 = 0.28209479177387814f;
 
-    // Camera UBO - must match Camera in splat.slang (std140-friendly).
+    // Camera UBO; matches Camera in splat.slang (std140-compatible).
     struct CameraBlock
     {
         glm::mat4 view;
@@ -70,7 +70,7 @@ namespace
         uint32_t  projection;  // 0 = EWA affine (Jacobian), 1 = 3DGUT unscented transform
     };
 
-    // Push constant for the GPU sort - must match SortParams in sort_common.slangh.
+    // Push constants for the GPU sort; matches SortParams in sort_common.slangh.
     struct SortParams
     {
         glm::mat4 view;
@@ -101,9 +101,9 @@ namespace
         }
     }
 
-    // A synthetic colored sphere of splats: points on a fibonacci sphere, each a
-    // small disk tangent to the surface, colored by direction. Enough to show the
-    // covariance projection and back-to-front blending working in 3D.
+    // A synthetic colored sphere of splats: points on a Fibonacci sphere, each a
+    // small flat disk colored by direction. It exercises the covariance projection
+    // and back-to-front blending in 3D.
     vrf::GaussianSplat makeSyntheticSphere(uint32_t count)
     {
         vrf::GaussianSplat out;
@@ -123,18 +123,18 @@ namespace
 
             vrf::GaussianSplatPoint p {};
             p.position = n; // unit sphere
-            // Tangent-plane disk: two axes ~0.05, thin along the normal.
+            // Flat disk: two axes of about 0.045, thin along the third.
             p.scale    = glm::vec3 {std::log(0.045f), std::log(0.045f), std::log(0.010f)};
-            p.rotation = glm::vec4 {0.0f, 0.0f, 0.0f, 1.0f}; // identity (disk faces +z-ish; fine for a demo)
+            p.rotation = glm::vec4 {0.0f, 0.0f, 0.0f, 1.0f}; // identity; disks are not surface-aligned
             p.opacity  = 4.0f;                               // sigmoid ~0.98
             // color = 0.5 + 0.5*normal  =>  shDC = (color - 0.5) / C0
             const glm::vec3 color = 0.5f + 0.5f * n;
             p.shDC                = (color - 0.5f) / kShC0;
             out.splats.push_back(p);
 
-            // Degree-1 SH: put a red/blue tint on the x-direction coefficient
-            // (coeff 2, the -x basis) so color visibly shifts as the camera
-            // orbits. Layout: [coeff][channel], channel innermost.
+            // Degree-1 SH: a red/blue tint on the x-direction coefficient (coeff 2, the
+            // -x basis), so the color shifts as the camera orbits. Layout:
+            // [coeff][channel], channel innermost.
             const size_t shBase        = static_cast<size_t>(i) * 3 * 3;
             out.sh[shBase + 2 * 3 + 0] = 0.9f;  // coeff 2, R
             out.sh[shBase + 2 * 3 + 2] = -0.9f; // coeff 2, B
@@ -232,7 +232,7 @@ int main(int argc, char** argv)
 
     // Optional mesh-shader splat path (VRF_SPLAT_MESH=1): a mesh shader expands the
     // sorted splats into quads instead of the instanced-quad vertex path. Gated on
-    // device support (native Metal has it; MoltenVK/Vulkan here typically does not).
+    // device support (available on native Metal, typically absent on MoltenVK).
     const bool             wantMesh = std::getenv("VRF_SPLAT_MESH") != nullptr;
     const bool             useMesh  = wantMesh && device.Desc()->hasMeshShader == VRI_TRUE;
     VriMeshShaderInterface meshIface {};
@@ -317,8 +317,8 @@ int main(int argc, char** argv)
     };
     rebuildBackbuffers();
 
-    // Persistent HDR splat targets (one per in-flight frame) - imported into the
-    // graph instead of a transient resource so a headless screenshot can read the
+    // Persistent HDR splat targets, one per in-flight frame. They are imported into
+    // the graph instead of being transient so a headless screenshot can read the
     // last frame back after the loop. TransferSrc enables the readback copy.
     std::vector<vrf::fg::Texture> splatColorTex;
     for (uint32_t i = 0; i < kFramesInFlight; ++i)
@@ -341,8 +341,8 @@ int main(int argc, char** argv)
         core.CreateBufferView(device.Handle(), &v, &splatView);
     }
 
-    // Higher-order SH coefficients (empty clouds still get a 1-float dummy so the
-    // binding is always valid; the shader gates reads on shDegree/shStride).
+    // Higher-order SH coefficients. Empty clouds still get a 1-float dummy so the
+    // binding is always valid; the shader gates reads on shDegree/shStride.
     const uint32_t     shStride = restCoeffCount(splat.shDegree) * 3;
     std::vector<float> shData   = splat.sh.empty() ? std::vector<float> {0.0f} : splat.sh;
     VriBuffer*         shBuffer = makeHostBuffer(
@@ -357,8 +357,8 @@ int main(int argc, char** argv)
     constexpr uint32_t kSortBuckets = 65536;
     constexpr uint32_t kSortBlocks  = kSortBuckets / 256;
 
-    // Per-frame-slot: camera UBO + sorted-index buffer + sort scratch (all
-    // rewritten each frame after Begin(), which waited for this slot's prev frame).
+    // Per frame slot: camera UBO, sorted-index buffer and sort scratch. All are
+    // rewritten each frame after Begin(), which waits for this slot's previous frame.
     struct PerFrame
     {
         VriBuffer*     camera       = nullptr;
@@ -573,7 +573,7 @@ int main(int argc, char** argv)
         splatMeshPipeline = vrf::fg::PassPipeline {*pipeline, std::move(info), false};
     }
 
-    // Tonemap: HDR -> swapchain (Reinhard + gamma), reusing the shared shader id.
+    // Present pass: copies the splat color target to the swapchain (present.slang).
     vrf::fg::PassPipeline presentPipeline;
     if (!offline)
     {
@@ -618,7 +618,7 @@ int main(int argc, char** argv)
         presentPipeline = vrf::fg::PassPipeline {*pipeline, std::move(info), false};
     }
 
-    // ---- GPU sort: one layout (7 storage buffers + push constant), 6 pipelines --
+    // ---- GPU sort: one layout (7 storage buffers, push constants), 6 pipelines --
     auto sortLayoutInfo  = std::make_shared<vrf::fg::PipelineLayoutInfo>();
     sortLayoutInfo->sets = {Set {0,
                                  {
@@ -832,7 +832,7 @@ int main(int argc, char** argv)
         const glm::vec3 eye {std::cos(angle) * cameraRadius, cameraHeight, std::sin(angle) * cameraRadius};
         const glm::mat4 view = glm::lookAt(eye, glm::vec3 {0.0f}, glm::vec3 {0.0f, 1.0f, 0.0f});
         const float     fovY = glm::radians(50.0f);
-        // The cloud can include distant background splats beyond the old fixed 100-unit plane.
+        // The far plane covers the scene bounds, which can include distant background splats.
         const float distToCenter = glm::length(eye - sceneCenter);
         const float farPlane     = std::max(100.0f, distToCenter + sceneRadius + 1.0f);
         glm::mat4   proj         = glm::perspective(fovY, aspect, 0.05f, farPlane);
@@ -868,7 +868,8 @@ int main(int argc, char** argv)
         sp.minPixels = 0.0f;   // 0 = size cull off; frustum cull still active
         recordSort(cmd, renderContext, pf, frames.FrameIndex(), sp);
 
-        // sort (compute-write) -> vertex-shader read of the indices + indirect read of the draw args.
+        // Barrier from the sort's compute writes to the vertex-shader read of the indices and
+        // the indirect read of the draw args.
         {
             const VriBufferBarrierDesc bb[2] = {
                 {.buffer = pf.indices,
@@ -881,7 +882,7 @@ int main(int argc, char** argv)
             core.CmdBarrier(cmd, &bg);
         }
 
-        // ---- graph: splat raster -> tonemap -------------------------------
+        // ---- graph: splat raster, then present ----------------------------
         FrameGraph           graph;
         FrameGraphBlackboard blackboard;
         FrameGraphResource   backbufferId {};
@@ -915,8 +916,9 @@ int main(int argc, char** argv)
                 rc.BeginRendering();
                 if (useMesh)
                 {
-                    // The mesh shader reads the sort's visible count from drawArgs[1]; one
-                    // workgroup per kMeshGroup(32) sorted splats, groups past the count emit 0.
+                    // The mesh shader reads the sort's visible count from drawArgs[1]. One
+                    // workgroup covers kMeshGroup (32) sorted splats; groups past the count
+                    // emit nothing.
                     rc.resourceSet[0][4] =
                         vrf::fg::bindings::RawDescriptor {pf.drawArgsView, VriDescriptorType_StorageBuffer};
                     rc.BindPipeline(splatMeshPipeline);
@@ -926,7 +928,7 @@ int main(int argc, char** argv)
                 {
                     rc.BindPipeline(splatPipeline);
                     // Instance count = visible splats, written into the draw args by the sort's
-                    // frustum/size cull (CmdDrawIndirect reads it on the GPU - no CPU stall).
+                    // frustum/size cull and read by CmdDrawIndirect on the GPU (no CPU readback).
                     rc.device.Core().CmdDrawIndirect(rc.cmd, pf.drawArgs, 0, 1, 4 * sizeof(uint32_t));
                 }
                 rc.EndRendering();
@@ -965,8 +967,8 @@ int main(int argc, char** argv)
             swapchain.Present();
         ++frameCount;
 
-        // Frame-0 validation: the GPU sort must produce back-to-front order.
-        // Verify view-space depth is monotonically non-decreasing (far -> near).
+        // Frame-0 validation: the GPU sort must produce back-to-front order, i.e.
+        // view-space depth must be monotonically non-decreasing (far to near).
         if (!sortValidated)
         {
             sortValidated = true;
@@ -977,8 +979,8 @@ int main(int argc, char** argv)
             core.UnmapBuffer(pf.drawArgs);
             const auto* sorted =
                 static_cast<const uint32_t*>(core.MapBuffer(pf.indices, 0, uint64_t {splatCount} * sizeof(uint32_t)));
-            // Check bucket-level monotonicity (intra-bucket order is arbitrary by
-            // design and visually irrelevant - buckets are sub-pixel depth slices).
+            // Check bucket-level monotonicity. Order within a bucket is arbitrary and has
+            // no visible effect, because buckets are thin depth slices.
             const auto bucketOf = [&](uint32_t idx) {
                 const glm::vec3& p    = splat.splats[idx].position;
                 const float      vz   = view[0].z * p.x + view[1].z * p.y + view[2].z * p.z + view[3].z;

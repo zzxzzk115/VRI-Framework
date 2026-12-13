@@ -1,18 +1,17 @@
 /*
  * shader_library.hpp - runtime shader-variant selection over a cooked .vshlib.
  *
- * The framework does NOT assume a single monolithic shader. A .vshlib (produced offline by
- * vshadersystem's `vshaderc build`, all keyword permutations baked in) is loaded here; a
- * variant is then resolved at draw-setup time by (shaderId, stage, keyword values). The
- * keyword set is typically derived from a mesh's vertex layout (ShaderKeywordsForVertexLayout
- * -> VTX_HAS_NORMAL / VTX_HAS_TANGENT / ...), so a mesh without normals selects the variant
- * whose shader has no normal input.
+ * The framework does not assume a single monolithic shader. A .vshlib, produced offline by
+ * vshadersystem's `vshaderc build` with all keyword permutations included, is loaded here; a
+ * variant is then resolved at draw-setup time by (shaderId, stage, keyword values). The keyword set
+ * is typically derived from a mesh's vertex layout (ShaderKeywordsForVertexLayout yields
+ * VTX_HAS_NORMAL, VTX_HAS_TANGENT, ...), so a mesh without normals selects the variant whose shader
+ * has no normal input.
  *
- * vshadersystem is confined to the .cpp (PImpl) - the runtime loader links spirv-cross /
- * glslang / xxhash, none of which belong in the public API. A resolved variant hands back
- * SPIR-V and (optionally) WGSL, ready to feed GraphicsPipelineBuilder::AddShaderVariants.
- * Note: vshadersystem binaries carry SPIR-V (+ optional WGSL) only - no DXBC/DXIL - so the
- * variant path targets Vulkan / OpenGL / Metal / WebGPU (D3D12 would need a separate blob).
+ * vshadersystem is confined to the .cpp (PImpl): the runtime loader links spirv-cross, glslang and
+ * xxhash, which do not belong in the public API. A resolved variant provides the bytecode for each
+ * target the library was cooked for (SPIR-V, optionally WGSL, DXBC and DXIL), in the form
+ * GraphicsPipelineBuilder::AddShaderVariants accepts.
  */
 #pragma once
 
@@ -42,9 +41,9 @@ namespace vrf
         Vertex,
         Fragment,
         Geometry,
-        // Tessellation control / evaluation (HLSL hull / domain). Cooking these needs a
-        // vshadersystem that maps SLANG_STAGE_HULL/_DOMAIN; older cookers silently drop
-        // such entry points, so Resolve() reports "not found" rather than misbehaving.
+        // Tessellation control and evaluation (HLSL hull and domain). Cooking these requires a
+        // vshadersystem that maps SLANG_STAGE_HULL and SLANG_STAGE_DOMAIN; other cookers drop such
+        // entry points, in which case Resolve() reports "not found".
         TessControl,
         TessEval,
         Compute,
@@ -57,9 +56,9 @@ namespace vrf
         Intersection,
     };
 
-    // A resolved variant's bytecode. Pointers are owned by the ShaderLibrary and stay valid
-    // for its lifetime; feed them into a ShaderVariants for the pipeline builder. Any target may
-    // be null if the library wasn't cooked (or was stripped) for it.
+    // A resolved variant's bytecode. The pointers are owned by the ShaderLibrary and stay valid for
+    // its lifetime; they can be copied into a ShaderVariants for the pipeline builder. A target is
+    // null if the library was not cooked for it or was stripped of it.
     struct ResolvedShader
     {
         const void* spirv     = nullptr;
@@ -70,15 +69,15 @@ namespace vrf
         size_t      dxbcSize  = 0; // bytes (Direct3D 12, SM5.1)
         const void* dxil      = nullptr;
         size_t      dxilSize  = 0; // bytes (Direct3D 12, SM6.0)
-        std::string entryPoint;    // pipeline entry-point name baked into the variant
+        std::string entryPoint;    // pipeline entry-point name stored in the variant
 
         // The shader's declared bindings, owned by the library. Null only for a .vshlib cooked
-        // before the reflection section existed.
+        // without a reflection section.
         //
-        // v1.2.1 cooks carry per-variant reflection. Legacy v1.2.0 cooks repeat the base
-        // variant's table even when a keyword adds or removes a binding; upgrading the loader
-        // does not repair those files. Recook them before deriving keyword-dependent layouts.
-        // Both generations are covered by tests/test_shader_reflection.cpp.
+        // Format v1.2.1 files carry per-variant reflection. Format v1.2.0 files repeat the base
+        // variant's table even when a keyword adds or removes a binding; such files must be
+        // recooked before keyword-dependent layouts are derived from them. Both formats are covered
+        // by tests/test_shader_reflection.cpp.
         const ShaderReflection* reflection = nullptr;
 
         // True when every declared permute keyword resolved to 0. This identifies the base
@@ -88,10 +87,10 @@ namespace vrf
         std::string debugName; // shader identity, entry point and cooked variant hash
     };
 
-    // The keywords the framework derives from a vertex layout. These MUST match the keyword
-    // set the shader declares (the .vshlib only baked permutations of the declared keywords);
-    // ShaderLibrary::Resolve additionally intersects against each shader's declared set, so a
-    // shader may declare a subset without a hash mismatch.
+    // The keywords the framework derives from a vertex layout. They must match the keyword set the
+    // shader declares, because the .vshlib contains permutations of the declared keywords only.
+    // ShaderLibrary::Resolve also intersects them with each shader's declared set, so a shader may
+    // declare a subset without a hash mismatch.
     [[nodiscard]] std::vector<ShaderKeyword> ShaderKeywordsForVertexLayout(const GpuVertexLayout& layout);
 
     class ShaderLibrary
@@ -104,8 +103,8 @@ namespace vrf
         ShaderLibrary(const ShaderLibrary&)            = delete;
         ShaderLibrary& operator=(const ShaderLibrary&) = delete;
 
-        // Load a cooked .vshlib from memory (e.g. an embedded byte array). All variants are
-        // decoded up front, so Resolve is a pure lookup afterwards.
+        // Load a cooked .vshlib from memory, for example an embedded byte array. All variants are
+        // decoded up front, so Resolve is a lookup.
         [[nodiscard]] static Expected<ShaderLibrary> LoadFromMemory(const void* data, size_t size);
 
         // Load a cooked .vshlib shipped as a runtime asset file.

@@ -47,10 +47,10 @@ namespace vrf
 
     void Swapchain::AdoptActualExtent(const Extent2D requested)
     {
-        // The window system dictates the real swapchain size (Vulkan surface currentExtent);
-        // during rapid resizes the caller's window metrics lag behind it. Extent() feeds render
-        // areas/viewports, so it must reflect the ACTUAL backbuffer - a render area larger than
-        // the attachment is undefined behavior (GPU faults -> black window).
+        // The window system determines the actual swapchain size (Vulkan surface currentExtent),
+        // and during rapid resizes the caller's window metrics lag behind it. Extent() is used for
+        // render areas and viewports, so it must reflect the actual backbuffer; a render area
+        // larger than the attachment is undefined behavior.
         m_extent = requested;
         if (m_device->Swap().GetSwapChainExtent != nullptr)
         {
@@ -104,9 +104,9 @@ namespace vrf
     {
         if (extent.IsZero())
             return false;
-        // Only commit new bookkeeping when the backend actually rebuilt the swapchain. On failure
-        // (minimized surface / transient zero currentExtent during a resize) the backend keeps
-        // the old swapchain, so the old bookkeeping must stay too.
+        // The stored state is updated only when the backend has rebuilt the swapchain. On failure
+        // (minimized surface, transient zero currentExtent during a resize) the backend keeps the
+        // old swapchain, so the old state is kept as well.
         if (m_device->Swap().Resize(m_swapchain, extent.width, extent.height) != VriResult_Success)
             return false;
         AdoptActualExtent(extent);
@@ -120,15 +120,14 @@ namespace vrf
         if (mode == m_desc.presentMode)
             return true;
 
-        // There is no backend call to retune an existing swapchain's present mode, so this
-        // rebuilds. The caller must have idled the device first: the old swapchain's textures
-        // are destroyed here, and anything still holding them (borrowed framegraph textures,
-        // in-flight command buffers) has to be rebuilt afterwards - same contract as Resize.
+        // No backend call changes the present mode of an existing swapchain, so the swapchain is
+        // rebuilt. The caller must have idled the device: the old swapchain's textures are
+        // destroyed here, and anything still holding them (borrowed frame graph textures, in-flight
+        // command buffers) must be rebuilt afterwards, as for Resize.
         //
-        // The old swapchain must be destroyed BEFORE creating the replacement: a surface can
-        // only back one live swapchain, so creating first (to keep a working one around on
-        // failure) fails unconditionally with VriResult_Unsupported. That means the failure
-        // path has to rebuild at the previous mode instead of simply bailing out.
+        // The old swapchain is destroyed before the replacement is created, because a surface can
+        // back only one live swapchain; creating the replacement first fails with
+        // VriResult_Unsupported. The failure path therefore rebuilds at the previous mode.
         const SwapchainDesc previous = m_desc;
 
         SwapchainDesc desc = m_desc;
@@ -144,9 +143,9 @@ namespace vrf
             return true;
         }
 
-        // `mode` is unsupported on this surface. Restore the mode that was working so the app
-        // keeps presenting; if even that fails there is no usable swapchain and the caller's
-        // resize/retry path takes over on the next frame.
+        // `mode` is unsupported on this surface. The previous mode is restored so that the
+        // application keeps presenting. If that also fails there is no usable swapchain, and the
+        // caller's resize and retry path takes over on the next frame.
         SwapchainDesc restore = previous;
         restore.extent        = desc.extent;
         if (auto back = Create(device, restore))

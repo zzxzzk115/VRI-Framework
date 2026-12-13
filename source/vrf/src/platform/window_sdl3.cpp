@@ -72,28 +72,29 @@ namespace vrf
                 while (SDL_PollEvent(&e))
                 {
 #if defined(VRF_WITH_IMGUI)
-                    // Only feed ImGui once its context + SDL3 backend are initialized; a bare
-                    // VRF_WITH_IMGUI app that never enables ImGui (e.g. the triangle) has no
-                    // ImGui context and ProcessEvent would dereference null.
+                    // Events are forwarded to ImGui only once its context and SDL3 backend are
+                    // initialized. A VRF_WITH_IMGUI build that never enables ImGui (e.g. the
+                    // triangle example) has no ImGui context, and ProcessEvent would dereference
+                    // null.
                     if (m_imguiInitialized)
                         ImGui_ImplSDL3_ProcessEvent(&e);
 #endif
                     switch (e.type)
                     {
-                        // OUR window only. SDL pumps the whole THREAD message queue, so a window
-                        // belonging to someone else in this process reaches us as well - the Meta
-                        // XR Simulator is an in-process OpenXR runtime and posts WM_QUIT when its
-                        // debug window is closed, which SDL reports as SDL_EVENT_QUIT. Honouring
-                        // that shut the host app down (cleanly, exit 0) the moment the simulator
-                        // window was closed, instead of ending the VR session and carrying on.
+                        // Only a close request for this window is honoured. SDL pumps the message
+                        // queue of the whole thread, so events of other windows in the process
+                        // arrive here too. On Windows an in-process OpenXR runtime such as the Meta
+                        // XR Simulator posts WM_QUIT when its debug window is closed, which SDL
+                        // reports as SDL_EVENT_QUIT. Acting on it would close the host app instead
+                        // of ending only the VR session, so SDL_EVENT_QUIT is ignored on Windows.
                         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                             if (e.window.windowID == SDL_GetWindowID(m_window))
                                 m_shouldClose = true;
                             break;
 #if !defined(_WIN32)
-                        // Elsewhere SDL_EVENT_QUIT is a genuine application-level quit (macOS
-                        // Cmd+Q, a session-manager logout) that no foreign in-process window can
-                        // forge, and closing our own window still arrives as CLOSE_REQUESTED.
+                        // On other platforms SDL_EVENT_QUIT is an application-level quit (macOS
+                        // Cmd+Q, a session-manager logout) that no other in-process window can
+                        // produce; closing this window still arrives as CLOSE_REQUESTED.
                         case SDL_EVENT_QUIT:
                             m_shouldClose = true;
                             break;

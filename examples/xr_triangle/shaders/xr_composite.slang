@@ -1,5 +1,5 @@
 // Desktop composite for simulation mode: the 2-layer eye target shown
-// side-by-side in the window (left half = layer 0, right half = layer 1).
+// side by side in the window (left half = layer 0, right half = layer 1).
 import vsh;
 
 [[vk::binding(0, 0)]] Texture2DArray uEyes;

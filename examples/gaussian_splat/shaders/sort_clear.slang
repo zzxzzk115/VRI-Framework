@@ -1,5 +1,5 @@
-// Sort stage 1: zero the 65536-bucket histogram; thread 0 seeds the indirect
-// draw args (4 verts/quad, 0 instances - histogram counts visible splats in).
+// Sort stage 1: zero the 65536-bucket histogram; thread 0 seeds the indirect draw
+// args (4 vertices per quad, 0 instances; the histogram stage counts visible splats).
 #include "sort_common.slangh"
 
 [shader("compute")]

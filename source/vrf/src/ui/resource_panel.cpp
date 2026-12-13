@@ -73,9 +73,9 @@ namespace vrf::ui
             return;
         objects.resize(count);
 
-        // Grouped by (type, name) rather than listed raw: a framegraph makes dozens of identically
-        // named targets and a per-object list buries the total under them. An unnamed object keeps
-        // its own row only in the sense that all unnamed objects of a type share one.
+        // Grouped by (type, name) rather than listed per object: a frame graph creates dozens of
+        // identically named targets, and a per-object list would obscure the total. All unnamed
+        // objects of a type share one row.
         std::map<std::pair<int, std::string>, Row> groups;
         m_totalBytes   = 0;
         m_totalObjects = count;

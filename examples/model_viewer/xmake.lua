@@ -1,5 +1,5 @@
--- Opt-in (vrf_cook_shaders): re-cook mesh.slang -> shaders/mesh.vshlib with the vshadersystem
--- `vshaderc` host tool, emitting ALL backends (SPIR-V + WGSL + DXBC + DXIL). Off by default: the
+-- Opt-in (vrf_cook_shaders): re-cooks mesh.slang into shaders/mesh.vshlib with the vshadersystem
+-- `vshaderc` host tool, emitting all backends (SPIR-V, WGSL, DXBC, DXIL). Off by default: the
 -- binary .vshlib is committed, so ordinary builds need no Slang toolchain.
 if has_config("vrf_cook_shaders") then
     rule("vrf.cook_mesh_shaders")
@@ -16,8 +16,8 @@ if has_config("vrf_cook_shaders") then
 
             local shaderRoot = path.join(target:scriptdir(), "shaders")
             local outlib     = path.join(shaderRoot, "mesh.vshlib")
-            -- Dev-time "all platforms": DXBC/DXIL need the Windows compilers; on other hosts they
-            -- come out empty (best-effort). Release builds strip to the shipping targets.
+            -- All backends are requested. DXBC and DXIL need the Windows compilers; on other hosts
+            -- they come out empty. Release builds strip to the shipping targets.
             local args = {"build", "--shader_root", shaderRoot, "-o", outlib, "--dxbc", "--dxil"}
             if has_config("vrf_shader_debug_info") then table.insert(args, "--debug-info") end
             os.vrunv(vshaderc, args)
@@ -26,12 +26,12 @@ if has_config("vrf_cook_shaders") then
     rule_end()
 end
 
--- Embed the committed binary shader library (shaders/mesh.vshlib) at build time as a byte-array
--- header (mesh.vshlib.h in the target's autogen dir), instead of committing a ~MB C header.
--- Release stripping: when the vshaderc host tool is available (vrf_cook_shaders), the lib is first
--- stripped to the bytecode for the compiled-in backends (vrf_backend_*) - dev keeps all backends,
--- a release with only the shipping backends enabled drops the rest. Without the tool the full lib
--- is embedded (dev default). main.cpp wraps mesh.vshlib.h in `const unsigned char g_meshVshlib[]`.
+-- Embeds the committed binary shader library (shaders/mesh.vshlib) at build time as a byte-array
+-- header (mesh.vshlib.h in the target's autogen dir), so no generated C header is committed.
+-- When the vshaderc host tool is available (vrf_cook_shaders), the library is first stripped to
+-- the bytecode of the compiled-in backends (vrf_backend_*); a build with every backend enabled
+-- keeps all of it. Without the tool the full library is embedded. main.cpp wraps mesh.vshlib.h
+-- in `const unsigned char g_meshVshlib[]`.
 rule("vrf.embed_mesh_shaders")
     on_config(function (target)
         target:add("includedirs", path.join(target:autogendir(), "shaders"))
@@ -43,7 +43,7 @@ rule("vrf.embed_mesh_shaders")
         local gendir    = path.join(target:autogendir(), "shaders")
         os.mkdir(gendir)
 
-        -- Enabled backends -> strip API list (spirv covers vulkan/gl/metal).
+        -- Maps the enabled backends to the strip API list (spirv covers vulkan/gl/metal).
         local apis = {}
         if has_config("vrf_backend_vulkan") or has_config("vrf_backend_gl") or has_config("vrf_backend_metal") then
             table.insert(apis, "vulkan")
@@ -53,7 +53,7 @@ rule("vrf.embed_mesh_shaders")
 
         local libpath = src
         local host    = project.required_package("vshadersystem~host")
-        if host and #apis > 0 and #apis < 3 then -- < all-of {vulkan, webgpu, d3d12} => worth stripping
+        if host and #apis > 0 and #apis < 3 then -- a proper subset of {vulkan, webgpu, d3d12}
             local vshaderc = path.join(host:installdir(), "bin", "vshaderc")
             if is_host("windows") and not os.isfile(vshaderc) then
                 vshaderc = vshaderc .. ".exe"
@@ -65,7 +65,7 @@ rule("vrf.embed_mesh_shaders")
             end
         end
 
-        -- bin2c: emit the array body (bytes only) for main.cpp to wrap.
+        -- bin2c emits the array body (bytes only); main.cpp wraps it.
         local data  = io.readfile(libpath, {encoding = "binary"})
         local parts = {}
         for i = 1, #data do
@@ -82,7 +82,7 @@ target("vrf_example_model_viewer")
     set_kind("binary")
     set_languages("cxx23")
 
-    add_deps("vrf") -- inherits vrf's public headers + vri/glm/sdl3/glfw (+ imgui when enabled)
+    add_deps("vrf") -- inherits vrf's public headers and vri/glm/sdl3/glfw (and imgui when enabled)
 
     if has_config("vrf_cook_shaders") then
         add_rules("vrf.cook_mesh_shaders")

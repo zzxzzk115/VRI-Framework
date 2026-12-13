@@ -12,9 +12,9 @@ namespace vrf::ui
 {
     ProfilerPanel::Entry& ProfilerPanel::FindOrAdd(const std::string& name, uint32_t depth)
     {
-        // Linear scan: a frame's zone count is tens, and keeping insertion order means the tree
-        // renders in record order, which is the order the passes actually ran. A map would sort
-        // by name and lose that.
+        // Linear scan: a frame has tens of zones, and keeping insertion order means the tree
+        // renders in record order, which is the order in which the passes ran. A map would
+        // sort by name and lose that order.
         for (Entry& entry : m_entries)
         {
             if (entry.depth == depth && entry.name == name)
@@ -50,8 +50,8 @@ namespace vrf::ui
         const double alpha = std::clamp(options.smoothing, 0.0, 1.0);
         for (Entry& entry : m_entries)
         {
-            // A zone absent this frame decays toward zero rather than freezing at its last
-            // value, otherwise a pass that stopped running keeps advertising a cost.
+            // A zone absent this frame decays toward zero rather than holding its last value;
+            // otherwise a pass that stopped running would keep showing a cost.
             const double sample = entry.occurrences > 0 ? entry.instantMs : 0.0;
             if (entry.occurrences == 0)
                 entry.instantMs = 0.0;
@@ -68,12 +68,12 @@ namespace vrf::ui
             }
         }
 
-        // Display order must follow THIS frame's record order, not the order entries were first
-        // seen. m_entries is append-only so the averages survive, but a zone that starts running
-        // later - a pass behind a runtime toggle - would otherwise be appended after every zone
-        // already known, including the outermost ones recorded at the end of the frame. It then
-        // renders below them while still indented to its own depth, so it reads as a child of
-        // whatever precedes it. Rebuilding the order each frame keeps the tree honest.
+        // Display order follows this frame's record order, not the order in which entries
+        // were first seen. m_entries is append-only so that the averages survive, but a zone
+        // that starts running later (a pass behind a runtime toggle) would then be appended
+        // after every zone already known, including the outermost ones recorded at the end of
+        // the frame. It would render below them while indented to its own depth and so appear
+        // as a child of the preceding row. The order is therefore rebuilt each frame.
         m_order.clear();
         m_order.reserve(m_entries.size());
         for (const auto& zone : zones)
@@ -90,7 +90,7 @@ namespace vrf::ui
             }
         }
         // Zones absent this frame keep a row at the end while their averages decay, so a pass
-        // that just stopped running is visibly winding down rather than vanishing instantly.
+        // that stopped running fades out instead of disappearing at once.
         for (uint32_t i = 0; i < static_cast<uint32_t>(m_entries.size()); ++i)
         {
             if (m_entries[i].occurrences == 0 && std::find(m_order.begin(), m_order.end(), i) == m_order.end())
@@ -100,12 +100,12 @@ namespace vrf::ui
         m_totalInstantMs = profiler.LastFrameMs();
         m_totalAverageMs = m_totalAverageMs + alpha * (m_totalInstantMs - m_totalAverageMs);
 
-        // Just report the count. Zones past GpuProfiler's maxZonesPerFrame are dropped and a
-        // dropped zone reads as free, so this is worth surfacing - but it cannot be *detected*
-        // from the results alone: the profiler does not expose its cap, and a genuinely fast
-        // pass can legitimately resolve to 0.000 ms. Inferring "records dropped" from a
-        // zero-length zone would fire on healthy frames and send someone chasing nothing, so
-        // the panel shows the number and names the cap in a tooltip instead of guessing.
+        // Only the count is reported. Zones past GpuProfiler's maxZonesPerFrame are dropped
+        // and a dropped zone reads as free, but the drop cannot be detected from the results:
+        // the profiler does not expose its cap, and a fast pass can legitimately resolve to
+        // 0.000 ms. Inferring dropped records from a zero-length zone would raise false
+        // warnings on healthy frames, so the panel shows the number and names the cap in a
+        // tooltip.
         m_observedZones = static_cast<uint32_t>(zones.size());
         m_peakZones     = std::max(m_peakZones, m_observedZones);
     }
@@ -185,8 +185,8 @@ namespace vrf::ui
 
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
-            // Depth as indentation rather than a collapsible tree: these rows are read as a
-            // profile, and a collapsed parent would hide exactly the child that regressed.
+            // Depth is shown as indentation rather than a collapsible tree: the rows are read as
+            // a profile, and a collapsed parent would hide the child whose cost changed.
             if (entry.depth > 0)
                 ImGui::Indent(static_cast<float>(entry.depth) * 12.0f);
             if (entry.occurrences > 1)

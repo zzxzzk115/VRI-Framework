@@ -1,9 +1,9 @@
 /*
  * texture.hpp - loader-agnostic CPU-side texture.
  *
- * `format` is a VriFormat so the value doubles as the GPU upload format; `data`
- * holds the pixels tightly packed (or, for KTX/KTX2, the still-compressed blob the
- * GPU consumes directly - see `compressed`).
+ * `format` is a VriFormat, so the value is also the GPU upload format. `data`
+ * holds the pixels tightly packed or, for DDS/KTX, the block-compressed payload
+ * that the GPU consumes directly (see `compressed`).
  */
 #pragma once
 
@@ -26,11 +26,11 @@ namespace vrf
         DDS
     };
 
-    // One mip level of one array layer / cube face, addressing a byte range in Texture::data.
+    // One mip level of one array layer or cube face, addressing a byte range in Texture::data.
     struct TextureSubresource
     {
         uint32_t mipLevel      = 0;
-        uint32_t arrayLayer    = 0; // for cubemaps this is the face/layer index (0..arrayLayers-1)
+        uint32_t arrayLayer    = 0; // for cubemaps, the face/layer index (0..arrayLayers-1)
         uint64_t offset        = 0; // byte offset into Texture::data
         uint64_t size          = 0; // byte size of this subresource
         uint32_t width         = 0; // mip width in texels
@@ -53,9 +53,9 @@ namespace vrf
         TextureFileFormat fileFormat = TextureFileFormat::Unknown;
         bool              compressed = false; // data is block-compressed (BCn), not raw pixels
 
-        // All subresource bytes, concatenated. `subresources` locates each mip/layer within it.
-        // When `subresources` is empty, `data` is treated as a single mip-0 / layer-0 image
-        // (width x height) - the fast path for stb / glTF loads.
+        // All subresource bytes, concatenated. `subresources` locates each mip level and layer.
+        // When `subresources` is empty, `data` is a single width x height image (mip level 0,
+        // layer 0), which is the case for stb and glTF loads.
         std::vector<uint8_t>            data;
         std::vector<TextureSubresource> subresources;
 

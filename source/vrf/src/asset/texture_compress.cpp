@@ -94,8 +94,8 @@ namespace vrf::detail
             bc7enc_compress_block_params_init_linear_weights(&params);
 #endif
         std::vector<uint8_t> data(static_cast<size_t>(size));
-        // Block batches keep scratch bounded and parallelize even a single large image.
-        // The encoder never needs a second full RGBA image or an intermediate UASTC blob.
+        // Encoding in block batches bounds the scratch memory and parallelizes a single image.
+        // The encoder needs neither a second full RGBA image nor an intermediate UASTC blob.
         for (size_t mip = 0; mip < subs.size(); ++mip)
         {
             const auto&           sub    = subs[mip];

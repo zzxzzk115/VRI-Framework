@@ -17,8 +17,8 @@ target("vrf-tests")
         add_defines("VRF_TEST_FBX")
     end
 
-    -- Point the tests at the committed fixture assets (tests/assets/*). Forward slashes so
-    -- the path is a valid C string literal on Windows too.
+    -- Point the tests at the committed fixture assets (tests/assets/*). Forward slashes keep
+    -- the path a valid C string literal on Windows.
     local asset_dir = path.join(os.scriptdir(), "assets"):gsub("\\", "/")
     add_defines("VRF_TEST_ASSET_DIR=\"" .. asset_dir .. "\"")
 

@@ -1,15 +1,15 @@
 // 3D Gaussian ray tracing (3DGRT), inline ray-query path. Per pixel: cast a
 // primary ray and traverse the procedural AABB BLAS (one box per splat),
 // evaluating each splat's gaussian response at the ray's closest approach to the
-// splat center (Mahalanobis metric), accumulated front-to-back.
+// splat center (Mahalanobis metric), accumulated front to back.
 //
-// Chunked k-buffer traversal: instead of committing one hit per full BVH
-// traversal (O(hits * traversal) - a frame never finishes on million-splat
-// scenes), each traversal *gathers* the kChunk nearest splats along the ray
-// into a small sorted buffer without committing, blends that chunk front-to-
-// back, then advances TMin past it and re-traverses. Traversal count drops from
-// O(hits) to O(hits / kChunk). Reference: NVIDIA vk_gaussian_splatting (VK3DGRT)
-// particle response, on VRI inline ray query.
+// Chunked k-buffer traversal: committing one hit per full BVH traversal costs
+// O(hits * traversal), which is impractical for scenes with millions of splats.
+// Instead, each traversal gathers the kChunk nearest splats along the ray into a
+// small sorted buffer without committing, blends that chunk front to back, then
+// advances TMin past it and traverses again. The traversal count drops from
+// O(hits) to O(hits / kChunk). Reference: the particle response of NVIDIA
+// vk_gaussian_splatting (VK3DGRT), on VRI inline ray query.
 import vsh;
 
 static const float kShC0      = 0.28209479177387814;
@@ -103,8 +103,8 @@ float gaussianAlongRay(uint idx, float3 o, float3 d, float tMin, out float resp)
 
     for (uint pass = 0; pass < kMaxPasses && T > kMinT; ++pass)
     {
-        // --- gather the kChunk nearest splats (t >= tMin) in one traversal ---
-        // gt/gi/gr kept sorted ascending by t; capacity kChunk, no commits so the
+        // Gather the kChunk nearest splats (t >= tMin) in one traversal. gt/gi/gr are
+        // kept sorted ascending by t with capacity kChunk. Nothing is committed, so the
         // ray query visits every candidate box along the ray exactly once.
         float gt[kChunk];
         uint  gi[kChunk];
@@ -150,13 +150,13 @@ float gaussianAlongRay(uint idx, float3 o, float3 d, float tMin, out float resp)
                     }
                     worst = gt[n - 1];
                 }
-                // Never commit: traversal keeps visiting the remaining candidates.
+                // No commit: traversal keeps visiting the remaining candidates.
             }
         }
         if (n == 0)
             break; // no more splats along the ray
 
-        // --- blend the gathered chunk front-to-back ---
+        // Blend the gathered chunk front to back.
         for (uint k = 0; k < n && T > kMinT; ++k)
         {
             const Splat  sp    = uSplats[gi[k]];
@@ -167,7 +167,7 @@ float gaussianAlongRay(uint idx, float3 o, float3 d, float tMin, out float resp)
         }
 
         if (n < kChunk)
-            break;                 // buffer wasn't full => consumed every remaining splat
+            break;                 // buffer not full: every remaining splat was consumed
         tMin = gt[n - 1] + 1e-4;   // advance past the farthest splat in this chunk
     }
 

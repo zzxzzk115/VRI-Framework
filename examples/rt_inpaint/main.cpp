@@ -1,15 +1,14 @@
-// vrf rt_inpaint - the ray-traced-inpaint SHADING CORE, standalone. A synthetic
-// triangle scene (ground plane + a few boxes) becomes a TRIANGLE BLAS/TLAS; a
+// vrf rt_inpaint: standalone shading core of a ray-traced inpaint. A synthetic
+// triangle scene (ground plane and a few boxes) becomes a triangle BLAS/TLAS; a
 // compute shader casts one primary ray per pixel, takes the closest committed
 // triangle hit, derives the geometric normal, interpolates the per-vertex albedo,
-// and shades it with a directional light. This is exactly what the
-// pixelwise-viewpoint-warping RT inpaint does at each disocclusion hole - proven
-// here on the native Metal backend (VRI_API=metal) before wiring into the warp
-// pipeline, sidestepping pvw's full-pipeline Metal gaps.
+// and shades it with a directional light. This is the per-pixel work the
+// pixelwise-viewpoint-warping ray-traced inpaint performs at each disocclusion
+// hole.
 //
-// Runs on any backend with hasRayQuery - Vulkan (MoltenVK) and the native Metal
-// backend. VRF_EXAMPLE_AUTO_EXIT runs a few seconds and quits;
-// VRF_EXAMPLE_SCREENSHOT=<path.png> dumps the RT output via GPU readback.
+// Runs on any backend with hasRayQuery: Vulkan (MoltenVK) and the native Metal
+// backend (VRI_API=metal). VRF_EXAMPLE_AUTO_EXIT runs a few seconds and quits;
+// VRF_EXAMPLE_SCREENSHOT=<path.png> writes the output through a GPU readback.
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -48,7 +47,7 @@ namespace
         float      pad0;
         glm::uvec2 resolution;
         glm::uvec2 pad1;
-        glm::vec3  lightDir; // world-space, points FROM the light
+        glm::vec3  lightDir; // world-space, points away from the light
         float      pad2;
     };
 
@@ -79,8 +78,8 @@ namespace
         addTri(s, p0, p2, p3, col);
     }
 
-    // Axis-aligned box as 12 triangles. Two-sided shading in the shader, so winding
-    // is irrelevant here.
+    // Axis-aligned box as 12 triangles. The shader shades both sides, so winding
+    // does not matter.
     void addBox(Scene& s, const glm::vec3& center, const glm::vec3& half, const glm::vec3& col)
     {
         glm::vec3 v[8];
@@ -324,7 +323,7 @@ int main(int, char**)
         presentPipeline = vrf::fg::PassPipeline {*pipeline, std::move(info), false};
     }
 
-    // ---- triangle BLAS/TLAS (built once - static geometry) ----------------
+    // ---- triangle BLAS/TLAS (built once; static geometry) -----------------
     auto blas = vrf::Blas::Create(device,
                                   {VriAsTrianglesDesc {.vertexBuffer = vertexBuffer,
                                                        .vertexCount  = vertexCount,

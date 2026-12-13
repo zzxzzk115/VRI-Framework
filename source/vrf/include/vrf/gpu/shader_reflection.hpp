@@ -1,20 +1,18 @@
 /*
  * shader_reflection.hpp - what a cooked shader declares about its own bindings.
  *
- * Cooked metadata includes descriptors, constant blocks, vertex inputs, material render state
- * and compute local
- * size. Exposing it lets consumers derive layouts and state from the same
- * artifact as the bytecode, avoiding
- * divergent hand-written declarations.
- * Read the contract on ResolvedShader::reflection before building anything on
- * this. vshadersystem v1.2.1 cooks carry each variant's own table. Legacy v1.2.0 cooks share the BASE variant's table
- * across all variants; recook those files before deriving keyword-dependent layouts.
+ * Cooked metadata includes descriptors, constant blocks, vertex inputs, material render state and
+ * compute local size. Exposing it allows consumers to derive layouts and state from the same
+ * artifact as the bytecode instead of from separate hand-written declarations. The contract is
+ * documented on ResolvedShader::reflection: vshadersystem v1.2.1 files carry a table per variant,
+ * whereas v1.2.0 files share the base variant's table across all variants and must be recooked
+ * before keyword-dependent layouts are derived.
  *
- * This is a MIRROR of the cooker's structures, not vshadersystem's own types. That library is
- * confined to shader_library.cpp (PImpl) so its headers - and the spirv-cross / glslang it drags
- * in - stay out of vrf's public API, and the mirror preserves that. It also deliberately does NOT
- * translate into VriDescriptorType: it reports what the SHADER declares, and deciding what that
- * means for a particular pipeline layout belongs to whoever builds the layout.
+ * The types here mirror the cooker's structures; they are not vshadersystem's own types. That
+ * library is confined to shader_library.cpp (PImpl) so that its headers, and the spirv-cross and
+ * glslang headers they include, stay out of vrf's public API. The mirror does not translate into
+ * VriDescriptorType: it reports what the shader declares, and the interpretation for a particular
+ * pipeline layout is left to the code that builds the layout.
  */
 #pragma once
 
@@ -32,8 +30,8 @@ namespace vrf
         SampledImage,
         StorageImage,
         Sampler,
-        // Vulkan's combined sampler. Slang/HLSL sources normally produce a separate
-        // SampledImage + Sampler pair instead, so a consumer must handle both spellings.
+        // Vulkan's combined sampler. Slang/HLSL sources normally produce a separate SampledImage
+        // and Sampler pair instead, so a consumer must handle both forms.
         CombinedImageSampler,
         AccelerationStructure,
         Unknown,
@@ -57,10 +55,10 @@ namespace vrf
         Unknown,
     };
 
-    // Which stages of the pipeline see a binding. The bit positions are the COOKER's, mirrored
-    // here so a mask read out of a .vshlib needs no translation; shader_library.cpp static_asserts
-    // each one against vshadersystem's enum, so a cooker renumbering breaks the build rather than
-    // silently shifting every stage mask by one.
+    // The pipeline stages that see a binding. The bit positions are those of the cooker, so a mask
+    // read from a .vshlib needs no translation. shader_library.cpp checks each one against
+    // vshadersystem's enum with static_assert, so a renumbering in the cooker fails the build
+    // instead of shifting the stage masks.
     enum class ShaderStageMask : uint32_t
     {
         None         = 0,
@@ -181,8 +179,8 @@ namespace vrf
         Max,
     };
 
-    // Cooked material state, kept in cooker terms like descriptor reflection. Consumers map
-    // it to their pipeline API; loading must not silently replace authored state with defaults.
+    // Cooked material state, kept in cooker terms like the descriptor reflection. Consumers map it
+    // to their pipeline API; loading must not replace authored state with defaults.
     struct ReflectedRenderState
     {
         bool                 depthTest {true};
@@ -213,9 +211,9 @@ namespace vrf
         std::vector<ReflectedVertexInput> vertexInputs;
         ReflectedRenderState              renderState;
 
-        // Both return null when nothing matches in this table. For v1.2.1 cooks this is the
-        // resolved variant's table; for legacy v1.2.0 cooks it describes only the BASE variant,
-        // so absence does not establish absence from a non-base variant. See the contract on
+        // Both return null when nothing matches in this table. For v1.2.1 files this is the
+        // resolved variant's table. For v1.2.0 files it describes the base variant only, so a null
+        // result does not establish absence from a non-base variant. See the contract on
         // ResolvedShader::reflection.
         [[nodiscard]] const ReflectedDescriptor* Find(std::string_view name) const
         {

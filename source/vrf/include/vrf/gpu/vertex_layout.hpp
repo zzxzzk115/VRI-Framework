@@ -1,17 +1,16 @@
 /*
  * vertex_layout.hpp - compact, attribute-driven GPU vertex layout.
  *
- * A mesh only carries the attributes it actually has, so the framework does NOT
- * assume a fixed vertex struct. GpuVertexLayout describes the interleaved GPU vertex
- * for a given VertexAttribute mask: each present attribute, in a fixed canonical
- * order, gets a VriFormat + byte offset, and the whole thing a tight stride.
+ * A mesh carries only the attributes it has, so the framework does not assume a fixed vertex
+ * struct. GpuVertexLayout describes the interleaved GPU vertex for a given VertexAttribute mask:
+ * each present attribute, in a fixed canonical order, has a VriFormat and a byte offset, and the
+ * vertex has a tight stride.
  *
- * The same mask drives (a) the interleaving in UploadMesh, (b) the pipeline's vertex
- * attributes, and (c) the shader variant keywords (VTX_HAS_*), so all three agree.
- * Because VRI matches vertex attributes to shader input locations POSITIONALLY (by the
- * order they are added, with no explicit location field), the canonical order here must
- * match the shader variant's compact input locations (position first, then each present
- * attribute in this order).
+ * The same mask determines (a) the interleaving in UploadMesh, (b) the pipeline's vertex attributes
+ * and (c) the shader variant keywords (VTX_HAS_*), so the three agree. VRI matches vertex
+ * attributes to shader input locations by position, in the order they are added, with no explicit
+ * location field. The canonical order here must therefore match the compact input locations of the
+ * shader variant: position first, then each present attribute in this order.
  */
 #pragma once
 
@@ -46,7 +45,8 @@ namespace vrf
 
     namespace detail
     {
-        // Canonical attribute order + GPU format + element size (bytes). Position is always first.
+        // Canonical attribute order with GPU format and element size in bytes. Position is always
+        // first.
         struct VertexAttributeInfo
         {
             VertexAttribute attribute;
@@ -57,14 +57,15 @@ namespace vrf
         inline constexpr VertexAttributeInfo kVertexAttributeOrder[] = {
             {VertexAttribute::Position, VriFormat_RGB32_SFLOAT, 12},
             {VertexAttribute::Normal, VriFormat_RGB32_SFLOAT, 12},
-            {VertexAttribute::Tangent, VriFormat_RGBA32_SFLOAT, 16}, // xyz + handedness (w)
+            {VertexAttribute::Tangent, VriFormat_RGBA32_SFLOAT, 16}, // xyz and handedness (w)
             {VertexAttribute::Color, VriFormat_RGBA32_SFLOAT, 16},
             {VertexAttribute::TexCoord0, VriFormat_RG32_SFLOAT, 8},
             {VertexAttribute::TexCoord1, VriFormat_RG32_SFLOAT, 8},
         };
     } // namespace detail
 
-    // Build a compact interleaved layout for `mask` (position is forced on - every mesh has it).
+    // Build a compact interleaved layout for `mask`. Position is always included, since every mesh
+    // has it.
     [[nodiscard]] inline GpuVertexLayout MakeVertexLayout(VertexAttribute mask)
     {
         GpuVertexLayout layout;

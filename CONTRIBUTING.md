@@ -1,6 +1,6 @@
 # Contributing to VRI-Framework
 
-Thanks for helping out! A few conventions keep the tree consistent across platforms.
+The following conventions keep the tree consistent across platforms.
 
 ## One-time setup
 
@@ -15,26 +15,26 @@ scripts\setup-hooks.ps1       # Windows
 ```
 
 This points `core.hooksPath` at `scripts/hooks/` and installs clang-format 20.1.0 under
-`scripts/.cf-venv/` (git-ignored). If you already have clang-format 20.x on `PATH`, it
-uses that and skips the download. No usable Python? The script prints how to get
-clang-format another way — until it's available the hook just **skips** (it never blocks
-a commit), and CI stays the backstop.
+`scripts/.cf-venv/` (git-ignored). If clang-format 20.x is already on `PATH`, the script
+uses it and skips the download. Without a usable Python, the script prints other ways to
+obtain clang-format. Until clang-format is available, the hook skips the check and does not
+block the commit; CI still enforces formatting.
 
 ## Code style
 
 House style mirrors [VRI](../VRI): namespace `vrf`; types/structs/enums `CamelCase`;
-**methods `PascalCase`** (`CreateBuffer`, `Init`, `Run`); private members `m_camelBack`;
+methods `PascalCase` (`CreateBuffer`, `Init`, `Run`); private members `m_camelBack`;
 static class members `s_`; locals/params `camelBack`; public/struct data members bare
 `camelBack`. Public headers are C++-only `.hpp` with `#pragma once`. Errors use
 `vrf::Expected<T>` (`std::expected<T, vrf::Error>`).
 
-C++ is formatted with **clang-format 20.1.0** (the root `.clang-format`, byte-identical to
-VRI's). CI pins that exact version, so differences between clang-format majors matter — use
-the provisioned one. The pre-commit hook checks the **staged** C/C++ files under
-`source/ examples/ tests/` with the same command CI runs (`clang-format --dry-run --Werror`)
-and blocks a commit that isn't formatted, printing the fix.
+C++ is formatted with clang-format 20.1.0 using the root `.clang-format`, which is
+byte-identical to VRI's. CI pins that exact version, and output differs between clang-format
+major versions, so use the provisioned binary. The pre-commit hook checks the staged C/C++
+files under `source/ examples/ tests/` with the command CI runs
+(`clang-format --dry-run --Werror`) and rejects a commit that is not formatted, printing the fix.
 
-Check or fix the whole tree yourself:
+Check or fix the whole tree:
 
 ```sh
 scripts/check-format.sh          # check (exit 1 on violations)
@@ -52,8 +52,8 @@ git commit --no-verify
 ```
 
 Generated shader headers (`examples/*/shaders/*_spv.h`, `mesh_vshlib.h`) are exempt via
-their own `DisableFormat` `.clang-format` files, and the vendored third-party under
-`external/` (GaussForge, spz) is never formatted — CI only checks `source/ examples/ tests/`.
+their own `DisableFormat` `.clang-format` files, and the vendored third-party code under
+`external/` (GaussForge, spz) is not formatted. CI checks only `source/ examples/ tests/`.
 
 ## Commits
 

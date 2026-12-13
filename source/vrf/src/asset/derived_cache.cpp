@@ -121,7 +121,7 @@ namespace vrf::detail
             fs::create_directories(path.parent_path(), ec);
             if (ec)
                 return 0;
-            // Exclusive staging directory prevents two writers from sharing a temporary file.
+            // An exclusive staging directory prevents two writers from sharing a temporary file.
             static std::atomic<uint64_t> sequence {0};
             fs::path                     staging;
             bool                         created = false;
@@ -187,7 +187,7 @@ namespace vrf::detail
     {
         XXH3_state_t state;
         XXH3_128bits_reset(&state);
-        // Includes the mip/filter/import recipe and encoder, not the image's path or name.
+        // Identifies the mip, filter and import recipe and the encoder, not the image's path.
         constexpr char recipe[] = "vrf-gltf-rgba8-box-mips-v1";
         XXH3_128bits_update(&state, recipe, sizeof(recipe));
         XXH3_128bits_update(&state, Bc7EncoderName(), std::strlen(Bc7EncoderName()));

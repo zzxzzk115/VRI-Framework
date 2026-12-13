@@ -66,7 +66,7 @@ namespace vrf
         {
             const glm::vec3 n       = hasNorm ? mesh.normals[i] : glm::vec3(0.0f, 0.0f, 1.0f);
             const glm::vec3 t       = tan1[i];
-            glm::vec3       tangent = t - n * glm::dot(n, t); // Gram-Schmidt orthogonalize
+            glm::vec3       tangent = t - n * glm::dot(n, t); // Gram-Schmidt orthogonalization
             const float     len     = glm::length(tangent);
             tangent                 = len > 1e-8f ? tangent / len : glm::vec3(1.0f, 0.0f, 0.0f);
             const float w           = glm::dot(glm::cross(n, t), tan2[i]) < 0.0f ? -1.0f : 1.0f; // handedness

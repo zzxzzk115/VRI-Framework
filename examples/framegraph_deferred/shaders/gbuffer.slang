@@ -1,6 +1,6 @@
-// GBuffer pass: rasterize a hardcoded cube (no vertex buffers) into two MRT
-// targets (albedo, world-space normal) + depth. Exercises the vrf::fg
-// framegraph's attachment declaration and dynamic-rendering path.
+// GBuffer pass: rasterizes a hardcoded cube (no vertex buffers) into two MRT
+// targets (albedo, world-space normal) and depth. Exercises the vrf::fg frame
+// graph's attachment declaration and dynamic-rendering path.
 import vsh;
 
 struct PushConstants

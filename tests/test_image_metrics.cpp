@@ -1,7 +1,6 @@
-// Reference-based image metrics. These assertions are the contract research numbers rely on,
-// so they pin the properties a wrong implementation would break rather than just exercising
-// the code: identity, symmetry, the uint8/float agreement, and SSIM's sensitivity to
-// structure rather than to a constant offset.
+// Reference-based image metrics. The assertions pin the properties that a wrong implementation
+// would break: identity, symmetry, agreement between uint8 and float input, and the sensitivity
+// of SSIM to structure and not to a constant offset.
 #include <doctest/doctest.h>
 
 #include <cmath>
@@ -28,7 +27,7 @@ namespace
         return v;
     }
 
-    // A checkerboard has structure at every scale, which is what SSIM is meant to see.
+    // A checkerboard has structure at every scale, which is the property SSIM responds to.
     std::vector<float> Checker(uint32_t period)
     {
         std::vector<float> out(static_cast<size_t>(kW) * kH);
@@ -76,8 +75,8 @@ TEST_CASE("image metrics: SSIM tracks structure, not a uniform shift")
 
     // A constant offset on a flat-variance signal leaves local covariance intact, so SSIM
     // must stay high even though RMSE is clearly non-zero. A luminance-only comparison that
-    // accidentally normalised by the mean would score this as perfect; one that ignored
-    // covariance would score it as broken.
+    // normalised by the mean would score this as perfect; one that ignored covariance would
+    // score it as a mismatch.
     std::vector<float> shifted = base;
     for (float& v : shifted)
         v += 0.05f;
@@ -87,8 +86,8 @@ TEST_CASE("image metrics: SSIM tracks structure, not a uniform shift")
     CHECK(offset.rmse == doctest::Approx(0.05));
     CHECK(offset.ssim > 0.9);
 
-    // Changing the structure itself must score far worse than the shift did, at comparable
-    // RMSE - that separation is the whole reason to report SSIM alongside RMSE.
+    // Changing the structure itself must score far worse than the offset did at comparable
+    // RMSE. This separation is the reason to report SSIM alongside RMSE.
     const auto scrambled  = Checker(2);
     const auto structural = Compare(ViewOf(base), ViewOf(scrambled));
     REQUIRE(structural.valid);
@@ -98,8 +97,8 @@ TEST_CASE("image metrics: SSIM tracks structure, not a uniform shift")
 
 TEST_CASE("image metrics: uint8 and float views of the same image agree")
 {
-    // Samples are normalised on read, so a capture and a float readback must not disagree
-    // merely because of storage. This is what lets a BMP dump be compared against a
+    // Samples are normalised on read, so a uint8 capture and a float readback of the same
+    // image agree regardless of storage. This allows a BMP dump to be compared against a
     // device readback.
     std::vector<float>   asFloat(static_cast<size_t>(kW) * kH);
     std::vector<uint8_t> asBytes(static_cast<size_t>(kW) * kH);
@@ -143,8 +142,8 @@ TEST_CASE("image metrics: mismatched or malformed inputs are rejected, not guess
 
 TEST_CASE("image metrics: an image smaller than the SSIM window reports no windows")
 {
-    // Rather than silently returning a meaningless SSIM, the error metrics stay valid and
-    // ssimWindows reports zero so a caller can tell the difference.
+    // The error metrics stay valid and ssimWindows reports zero, so a caller can distinguish
+    // this case from a computed SSIM.
     std::vector<float> tiny(4 * 4, 0.5f);
     ImageView          v;
     v.data     = tiny.data();

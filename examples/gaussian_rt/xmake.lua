@@ -1,6 +1,6 @@
--- gaussian_rt: inline ray tracing (RayQuery) validation. Headless: a
--- one-triangle TLAS traced by a compute shader, gated on hasRayQuery so it runs
--- on the Metal backend too. The inline counterpart to rt_triangle.
+-- gaussian_rt: 3D Gaussian ray tracer on the inline ray-query path. A compute pass
+-- emits one AABB per splat for a procedural BLAS, and a ray-query compute shader blends
+-- the splats front to back. Gated on hasRayQuery, so it also runs on the Metal backend.
 
 if has_config("vrf_cook_shaders") then
     rule("vrf.cook_gaussian_rt_shaders")

@@ -1,5 +1,5 @@
-# Keep shell scripts and git hooks LF so they run under /bin/sh on every platform,
-# regardless of a contributor's core.autocrlf setting.
+# Shell scripts and git hooks use LF line endings so that /bin/sh runs them on every platform,
+# independent of the core.autocrlf setting.
 *.sh            text eol=lf
 scripts/hooks/* text eol=lf
 

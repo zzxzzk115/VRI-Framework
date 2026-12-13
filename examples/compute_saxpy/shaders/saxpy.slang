@@ -1,7 +1,7 @@
 // Minimal compute shader: SAXPY (y = a*x + y) over two storage buffers.
-// Enough to verify a ComputePipelineBuilder pipeline dispatches and writes a
-// storage buffer end to end. `a` and the element count come through a push
-// constant; one thread per element, 64-wide workgroups.
+// Sufficient to verify that a ComputePipelineBuilder pipeline dispatches and
+// writes a storage buffer. `a` and the element count arrive as push
+// constants; one thread per element, 64-wide workgroups.
 import vsh;
 
 struct Params

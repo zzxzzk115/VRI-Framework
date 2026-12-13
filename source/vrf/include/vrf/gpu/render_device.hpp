@@ -1,10 +1,10 @@
 /*
  * render_device.hpp - RAII owner of a VriDevice plus its cached interface tables.
  *
- * This is the fuller C++ layer VRI's own vri.hpp deliberately stubs out: it runs
- * the device bring-up sequence (vriCreateDevice -> vriGetInterface x2 ->
- * GetDeviceDesc -> GetQueue), caches the core + swapchain function tables, and
- * hands them to the swapchain / frame / builder helpers.
+ * The C++ layer that VRI's own vri.hpp leaves to the client. It runs the device creation sequence
+ * (vriCreateDevice, vriGetInterface for the core and swapchain tables, GetDeviceDesc, GetQueue),
+ * caches the core and swapchain function tables, and passes them to the swapchain, frame and
+ * builder helpers.
  */
 #pragma once
 
@@ -18,7 +18,7 @@ namespace vrf
 {
     enum class GraphicsApi
     {
-        Auto, // let VRI pick the best available backend
+        Auto, // VRI selects the best available backend
         Vulkan,
         WebGPU,
         OpenGL,
@@ -32,9 +32,9 @@ namespace vrf
         bool        validation      = true;
         uint64_t    enabledFeatures = 0;       // bitset of VriFeatureBits (best-effort)
         const void* nativeDisplay   = nullptr; // from Window::NativeDisplay(); needed by native GLES on Wayland
-        // Native creation hooks (VriVulkanCreateHooks*), for OpenXR's
-        // XR_KHR_vulkan_enable2 which must interpose vkCreate{Instance,Device}.
-        // Feed vrf::xr::XrSystem::VulkanCreateHooks() here; must outlive Create().
+        // Native creation hooks (VriVulkanCreateHooks*) for OpenXR's XR_KHR_vulkan_enable2, which
+        // must interpose vkCreateInstance and vkCreateDevice. Set from
+        // vrf::xr::XrSystem::VulkanCreateHooks(); the pointee must outlive Create().
         const void* nativeCreateInfo = nullptr;
     };
 
@@ -55,8 +55,9 @@ namespace vrf
         [[nodiscard]] const VriCoreInterface&      Core() const noexcept { return m_core; }
         [[nodiscard]] const VriSwapChainInterface& Swap() const noexcept { return m_swap; }
         [[nodiscard]] VriQueue*                    GraphicsQueue() const noexcept { return m_graphicsQueue; }
-        // The queue for a workload type. Falls back to the graphics queue when the backend exposes
-        // no dedicated compute/transfer queue (Metal/MoltenVK), so callers can always submit.
+        // The queue for a workload type. Returns the graphics queue when the backend exposes no
+        // dedicated compute or transfer queue (Metal, MoltenVK), so a submission is always
+        // possible.
         [[nodiscard]] VriQueue* Queue(VriQueueType type) const noexcept
         {
             switch (type)
@@ -69,7 +70,8 @@ namespace vrf
                     return m_graphicsQueue;
             }
         }
-        // Whether the backend gave a physically distinct queue (async compute / DMA transfer possible).
+        // Whether the backend provides a physically distinct compute queue, which permits
+        // asynchronous compute and DMA transfer.
         [[nodiscard]] bool HasDedicatedComputeQueue() const noexcept { return m_computeQueue != m_graphicsQueue; }
         [[nodiscard]] bool HasDedicatedTransferQueue() const noexcept { return m_transferQueue != m_graphicsQueue; }
         [[nodiscard]] const VriDeviceDesc* Desc() const noexcept { return m_desc; }

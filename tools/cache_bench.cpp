@@ -19,7 +19,7 @@ int main(int argc, char** argv)
     vrf::Mesh mesh;
     auto      start = std::chrono::steady_clock::now();
 #ifdef LEGACY
-    // Read an existing full cache without silently re-baking the user's assets.
+    // Read an existing full-mesh cache; a missing cache is not re-baked.
     auto loaded = vrf::ReadBakedMesh(options.cachePath, argv[1], mesh);
 #else
     auto loaded = vrf::LoadModelCached(argv[1], mesh, {}, options);

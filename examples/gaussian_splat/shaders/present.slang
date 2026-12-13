@@ -1,8 +1,8 @@
-// Present: copy the accumulated splat color straight to the swapchain. 3DGS
+// Present: copies the accumulated splat color straight to the swapchain. 3DGS
 // colors are display-referred (SH DC -> 0.5 + C0*dc is already the sRGB display
-// value, trained against sRGB images), so - like NVIDIA vk_gaussian_splatting -
-// NO tonemapping or gamma is applied; the premultiplied-over result is output
-// as-is onto a UNORM target.
+// value, trained against sRGB images), so no tonemapping or gamma is applied,
+// as in NVIDIA vk_gaussian_splatting; the premultiplied-over result is output
+// as is onto a UNORM target.
 import vsh;
 
 [[vk::binding(0, 0)]] Texture2D uSceneColor;

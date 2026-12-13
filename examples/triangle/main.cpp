@@ -1,5 +1,5 @@
-// vrf triangle - the minimal VRI-Framework program: an Application (window +
-// device + swapchain + present loop) plus a bufferless 3-vertex draw whose
+// vrf triangle: the minimal VRI-Framework program, an Application (window,
+// device, swapchain, present loop) plus a bufferless 3-vertex draw whose
 // pipeline is assembled through the framework's builders.
 #include <cstdio>
 #include <cstdlib>
@@ -8,7 +8,7 @@
 #include <vrf/vrf.hpp>
 
 // Slang-authored triangle compiled offline to SPIR-V (one module, two entry
-// points: vertexMain + fragmentMain). Vendored from VRI's shader library; the
+// points: vertexMain and fragmentMain). Vendored from VRI's shader library; the
 // Vulkan backend consumes SPIR-V directly.
 #include "shaders/triangle_spv.h"
 
@@ -17,13 +17,14 @@ int main()
     vrf::ApplicationDesc desc;
     desc.title  = "vrf triangle";
     desc.extent = {960, 540};
-    // Request every optional feature best-effort. The triangle doesn't use them, but it makes the
-    // startup capability dump (vrf::DescribeDevice) report what the GPU/backend actually supports.
+    // Every optional feature is requested on a best-effort basis. The triangle uses none of them;
+    // the request makes the startup capability dump (vrf::DescribeDevice) list what the device
+    // supports.
     desc.enabledFeatures = VriFeature_RayTracing | VriFeature_RayQuery | VriFeature_MeshShader | VriFeature_Bindless |
                            VriFeature_VariableShadingRate | VriFeature_OpacityMicromap | VriFeature_ExternalMemory |
                            VriFeature_LowLatency;
 
-    // VRF_WINDOW=glfw|sdl3 overrides the window backend (default Auto -> SDL3).
+    // VRF_WINDOW=glfw|sdl3 overrides the window backend (default Auto, which resolves to SDL3).
     if (const char* backend = std::getenv("VRF_WINDOW"))
     {
         if (std::strcmp(backend, "glfw") == 0)

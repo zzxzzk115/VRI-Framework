@@ -1,18 +1,18 @@
 /*
  * image_metrics.hpp - reference-based image quality metrics (RMSE, PSNR, SSIM, MAE).
  *
- * For research work that has to defend a claim like "visually lossless" with a number.
- * Differing-pixel counts cannot do that: they answer "did anything change", not "does it
- * look the same", and their threshold is arbitrary.
+ * Intended for research that supports a claim such as "visually lossless" with a number.
+ * A count of differing pixels cannot do that: it reports whether anything changed, not
+ * whether the images look the same, and its threshold is arbitrary.
  *
- * Deliberately CPU-side and dependency-free, over a non-owning view of pixels. Metrics are
- * compared across runs, machines and captures, so they must not depend on the device, the
- * swapchain format, or anything else that varies with where the image came from. Read back
- * with vrf::Screenshot (or load a dump) and hand the bytes here.
+ * The metrics run on the CPU, have no dependencies, and operate on a non-owning view of
+ * pixels. They are compared across runs, machines and captures, so they must not depend on
+ * the device, the swapchain format, or any other property of the image source. Read back
+ * with vrf::Screenshot (or load a dump) and pass the bytes here.
  *
- * MEASURE AT NATIVE RESOLUTION. Comparing UI-composited or rescaled captures measures the
- * resampler as much as the renderer, and the resample error can easily exceed the difference
- * under test.
+ * Measurements should be taken at native resolution. Comparing UI-composited or rescaled
+ * captures measures the resampler as well as the renderer, and the resampling error can
+ * exceed the difference under test.
  */
 #pragma once
 
@@ -43,20 +43,20 @@ namespace vrf::research
 
         // L in the SSIM stabilising constants and the PSNR peak. Samples are normalised to
         // [0,1] on read (uint8 divided by 255, float taken as-is) so that a uint8 capture and
-        // a float readback of the same image compare equal, hence the default of 1.0. Raise it
-        // only for deliberately HDR comparisons, and report that you did.
+        // a float readback of the same image compare equal, hence the default of 1.0. A larger
+        // value is appropriate only for HDR comparisons and should be reported with the result.
         double dynamicRange {1.0};
 
         // Wang et al. 2004: 11x11 circular-symmetric Gaussian, sigma 1.5, K1 = 0.01, K2 = 0.03.
-        // These are the values every published SSIM number assumes; change them only if you
-        // intend to report a non-standard SSIM, and say so if you do.
+        // Published SSIM values assume these parameters; any other setting yields a
+        // non-standard SSIM and should be reported as such.
         uint32_t ssimWindow {11};
         double   ssimSigma {1.5};
         double   ssimK1 {0.01};
         double   ssimK2 {0.03};
 
         // Alpha carries an encoding (hole class, sample age) rather than appearance in several
-        // of our targets, so it is excluded by default.
+        // render targets, so it is excluded by default.
         bool includeAlpha {false};
     };
 

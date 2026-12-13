@@ -74,7 +74,8 @@ namespace vrf::fg
         const VriBufferDesc bd {
             .size = desc.dataSize(),
             // IndirectBuffer is a storage buffer that also carries launch arguments, so it needs
-            // the structure stride too - a structured-buffer view without one is not addressable.
+            // the structure stride as well; a structured-buffer view without a stride is not
+            // addressable.
             .structureStride =
                 (desc.type == BufferType::StorageBuffer || desc.type == BufferType::IndirectBuffer) ? desc.stride : 0,
             .usage          = usageFor(desc.type) | desc.extraUsage,

@@ -1,9 +1,8 @@
--- rt_inpaint: the ray-traced-inpaint SHADING CORE, standalone. A triangle BLAS/TLAS
--- (a synthetic scene) traced by an inline ray-query compute shader that shades each
--- primary-ray hit with the triangle's geometric normal (lambertian). This is exactly
--- what the pixelwise-viewpoint-warping RT inpaint does at each disocclusion hole -
--- proven here on the native Metal backend before integrating into the warp pipeline.
--- Gated on hasRayQuery; headless via VRF_EXAMPLE_AUTO_EXIT + VRF_EXAMPLE_SCREENSHOT.
+-- rt_inpaint: standalone shading core of a ray-traced inpaint. A triangle BLAS/TLAS
+-- (a synthetic scene) is traced by an inline ray-query compute shader that shades each
+-- primary-ray hit with the triangle's geometric normal (Lambertian). This is the per-pixel
+-- work the pixelwise-viewpoint-warping ray-traced inpaint performs at each disocclusion hole.
+-- Gated on hasRayQuery; headless via VRF_EXAMPLE_AUTO_EXIT and VRF_EXAMPLE_SCREENSHOT.
 
 if has_config("vrf_cook_shaders") then
     rule("vrf.cook_rt_inpaint_shaders")

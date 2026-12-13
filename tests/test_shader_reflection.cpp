@@ -6,14 +6,14 @@
 #include <vrf/gpu/shader_library.hpp>
 #include <vshadersystem/shader_id.hpp>
 
-// A .vshlib has always carried each variant's descriptor table; ShaderLibrary deserialized it and
-// Resolve() dropped it, so consumers re-declared every binding by hand next to the shader and a
-// disagreement between the two spellings surfaced as a first-frame device hang with no validation
-// message. These tests pin the round trip that makes the hand-written copy checkable.
+// A .vshlib carries the descriptor table of each variant, and a resolved shader exposes it as
+// reflection data. A consumer that declares its bindings by hand can check them against that
+// table; an unchecked mismatch appears as a device hang in the first frame without a validation
+// message. These tests pin the round trip that makes the check possible.
 //
-// The fixture is tests/assets/reflection_fixture.{slang,vshlib} - one compute shader with one
-// descriptor of each kind, a [numthreads(8,4,1)], and a keyword that REMOVES the sixth binding, so
-// both the kind mapping and the cooker's base-variant-only reflection are observable.
+// The fixture is tests/assets/reflection_fixture.{slang,vshlib}: one compute shader with one
+// descriptor of each kind, a [numthreads(8,4,1)], and a keyword that removes the sixth binding,
+// so both the kind mapping and the base-variant-only reflection of the cooker are observable.
 namespace
 {
     const std::string kFixture = std::string(VRF_TEST_ASSET_DIR) + "/reflection_fixture.vshlib";
@@ -168,17 +168,16 @@ TEST_CASE("shader reflection: the cooked descriptor table round-trips")
 
 TEST_CASE("shader reflection: legacy v1.2.0 cooks share the BASE variant's table")
 {
-    // The limitation every consumer has to design around, pinned here because it is invisible
-    // otherwise and fatal to build on. vshadersystem v1.2.0 specializes the BYTECODE per variant
-    // but reflects only the base variant (all permute keywords 0) and copies that one table onto
-    // every variant. The fixture gates t_Extra on !EXTRA_TEXTURE, so the EXTRA_TEXTURE=1 variant's
-    // SPIR-V provably lacks the binding (it is the smaller blob) while its reflection still lists
-    // it. The reverse case - a keyword that ADDS a binding, which is how pvw's shaders are written
-    // - is the dangerous direction: the reflection then UNDER-reports, and a layout derived from it
-    // is short, which is a first-frame device hang with no validation message.
+    // vshadersystem v1.2.0 specializes the bytecode per variant but reflects only the base variant
+    // (all permute keywords 0) and copies that table onto every variant. The fixture gates t_Extra
+    // on !EXTRA_TEXTURE, so the SPIR-V of the EXTRA_TEXTURE=1 variant lacks the binding (it is the
+    // smaller blob) while its reflection still lists it. In the opposite case, a keyword that adds
+    // a binding, the reflection under-reports and a layout derived from it is too short, which
+    // causes a device hang in the first frame without a validation message.
     //
-    // Keep this legacy fixture unchanged: upgrading the loader cannot repair old cooked tables.
-    // The separate v1.2.1 fixture below verifies per-variant reflection from the newer cooker.
+    // This fixture stays as cooked by v1.2.0, because a newer loader cannot repair old cooked
+    // tables. The separate v1.2.1 fixture below verifies per-variant reflection from the newer
+    // cooker.
     auto lib = vrf::ShaderLibrary::LoadFromFile(kFixture);
     REQUIRE(lib.has_value());
 
@@ -187,15 +186,15 @@ TEST_CASE("shader reflection: legacy v1.2.0 cooks share the BASE variant's table
     REQUIRE(base.reflection != nullptr);
     REQUIRE(gated.reflection != nullptr);
 
-    // The flag a consumer gates its cross-check on: only the base variant is described by the
-    // table it is handed.
+    // A consumer gates its cross-check on this flag: only the base variant is described by the
+    // table it receives.
     CHECK(base.isBaseVariant);
     CHECK_FALSE(gated.isBaseVariant);
 
-    // The bytecode really is specialized: the variant without the extra sampler is smaller.
+    // The bytecode is specialized: the variant without the extra sampler is smaller.
     CHECK(gated.spirvSize < base.spirvSize);
 
-    // ... and yet both report the same table, including the binding one of them cannot use.
+    // Both still report the same table, including the binding that one of them cannot use.
     REQUIRE(base.reflection->descriptors.size() == gated.reflection->descriptors.size());
     for (size_t i = 0; i < base.reflection->descriptors.size(); ++i)
     {

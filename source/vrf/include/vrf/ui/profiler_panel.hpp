@@ -2,24 +2,24 @@
  * profiler_panel.hpp - an ImGui view of GpuProfiler results (and optional CPU zones).
  *
  * Renders the nested zones GpuProfiler resolved last frame as a tree, with each zone's share
- * of the frame. Requires vrf_with_imgui; without it the class still compiles and its Draw calls
- * do nothing, so callers never need to branch.
+ * of the frame. Requires vrf_with_imgui; without it the class still compiles and its Draw
+ * calls do nothing, so callers need no conditional code.
  *
- * WHY THIS SMOOTHS BY DEFAULT. Raw timestamp deltas jitter frame to frame by more than the
- * differences you usually care about, so an unsmoothed readout is not just noisy, it is
- * misleading - the eye latches onto whichever number happens to spike. The panel keeps an
- * exponential moving average per zone and shows that, with the instantaneous and peak values
- * alongside. Read `avg`; use `max` to catch hitches.
+ * Values are smoothed by default. Raw timestamp deltas jitter from frame to frame by more
+ * than the differences usually of interest, so an unsmoothed readout draws attention to
+ * whichever value happens to spike. The panel keeps an exponential moving average per zone
+ * and shows it together with the instantaneous and peak values; `avg` is the figure to
+ * read, and `max` exposes hitches.
  *
- * Zone identity is the zone *name*, so names must be stable across frames for the average to
- * mean anything. Two zones sharing a name at different tree depths are aggregated together,
- * which is usually what you want for a pass that runs more than once per frame.
+ * Zone identity is the zone name, so names must be stable across frames for the average to
+ * be meaningful. Two zones sharing a name at different tree depths are aggregated, which
+ * suits a pass that runs more than once per frame.
  *
  *   ProfilerPanel panel;
  *   ...
  *   profiler.EndFrame(cmd);
  *   panel.Update(profiler);                       // once per frame, after results resolve
- *   panel.DrawWindow("GPU Profiler", &open);      // or Draw() inside your own window
+ *   panel.DrawWindow("GPU Profiler", &open);      // or Draw() inside an existing window
  */
 #pragma once
 
@@ -87,10 +87,10 @@ namespace vrf::ui
         [[nodiscard]] const std::vector<Entry>& Entries() const noexcept { return m_entries; }
 
         // Zones resolved in the last frame, and the high-water mark. Compare against the
-        // maxZonesPerFrame you passed to GpuProfiler::Create: records past the cap are dropped
-        // and a dropped zone reads as free. This is reported rather than detected, because the
-        // cap is not queryable and a genuinely fast pass can resolve to 0.000 ms - so a warning
-        // inferred from the results would fire on healthy frames.
+        // maxZonesPerFrame passed to GpuProfiler::Create: records past the cap are dropped
+        // and a dropped zone reads as free. The count is reported rather than a warning
+        // inferred, because the cap is not queryable and a fast pass can legitimately
+        // resolve to 0.000 ms, so an inferred warning would fire on healthy frames.
         [[nodiscard]] uint32_t ObservedZones() const noexcept { return m_observedZones; }
         [[nodiscard]] uint32_t PeakZones() const noexcept { return m_peakZones; }
 
@@ -99,8 +99,8 @@ namespace vrf::ui
 
         std::vector<Entry> m_entries; // append-only, so averages survive a zone disappearing
         // Indices into m_entries in this frame's record order. Rebuilt every Update, because
-        // insertion order puts a late-appearing zone after everything already seen - including
-        // the outermost zones - which makes it render as a child of the wrong parent.
+        // insertion order places a late-appearing zone after every zone already seen, including
+        // the outermost ones, which makes it render as a child of the wrong parent.
         std::vector<uint32_t> m_order;
         double                m_totalInstantMs {0.0};
         double                m_totalAverageMs {0.0};

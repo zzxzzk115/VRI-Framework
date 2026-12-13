@@ -1,10 +1,10 @@
 // AABB generation for 3DGRT: one world-space bounding box per gaussian splat,
 // sized to a few standard deviations of its (rotated, scaled) extent. The boxes
 // become the procedural BLAS the ray tracer traverses; the per-box hit test
-// (in gaussian_rt.slang) does the real gaussian intersection.
+// (in gaussian_rt.slang) performs the gaussian intersection.
 import vsh;
 
-static const float kMaxStdDev        = 3.0;         // never exceed 3 sigma
+static const float kMaxStdDev        = 3.0;         // upper bound: 3 sigma
 static const float kMinContribution  = 1.0 / 255.0; // clip where sigmoid(opacity)*response < one 8-bit step
 
 struct Params
@@ -34,9 +34,10 @@ struct Splat // 64-byte GaussianSplatPoint
     const Splat sp = uSplats[i];
 
     // Opacity-aware bound: a gaussian's screen contribution is sigmoid(opacity) *
-    // exp(-0.5 * r^2) at r std devs. Clip where that drops below one 8-bit step, so
-    // faint / low-opacity splats get much smaller boxes (fewer ray-box tests) while
-    // opaque ones stay at the 3-sigma cap. r = sqrt(2 * ln(alpha / kMinContribution)).
+    // exp(-0.5 * r^2) at r standard deviations. The box is clipped where that drops
+    // below one 8-bit step, so low-opacity splats get smaller boxes (fewer ray-box
+    // tests) while opaque ones stay at the 3-sigma cap.
+    // r = sqrt(2 * ln(alpha / kMinContribution)).
     const float alpha = 1.0 / (1.0 + exp(-sp.opacity));
     const float nsig  = (alpha > kMinContribution) ? min(sqrt(2.0 * log(alpha / kMinContribution)), kMaxStdDev) : 0.0;
     const float3 s    = exp(sp.scale) * nsig;

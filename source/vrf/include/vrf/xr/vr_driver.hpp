@@ -21,7 +21,7 @@
  *   vr.Poll();                                 // reconcile a self-exited session
  *   auto frame = vr.ActiveRig().BeginFrame();  // XrSession while in VR, else the sim rig
  *
- * "Enter VR" -> vr.EnterVr(); "Exit VR" -> vr.RequestExitVr().
+ * An "Enter VR" control calls vr.EnterVr(); "Exit VR" calls vr.RequestExitVr().
  */
 #pragma once
 
@@ -58,16 +58,16 @@ namespace vrf::xr
         VrDriver(VrDriver&&) noexcept;
         VrDriver& operator=(VrDriver&&) noexcept;
 
-        // Phase 1, BEFORE RenderDevice::Create: probe the OpenXR runtime. Always
-        // returns a usable driver - it falls back to sim-only when OpenXR is
-        // disabled, not built, or has no runtime/HMD.
+        // Phase 1, before RenderDevice::Create: probe the OpenXR runtime. Always
+        // returns a usable driver, which is sim-only when OpenXR is disabled, not
+        // built, or has no runtime/HMD.
         [[nodiscard]] static VrDriver Probe(const VrDriverDesc& = {});
 
         // Feed to RenderDeviceDesc::nativeCreateInfo. Null unless a headset was
         // probed; the driver must outlive device creation.
         [[nodiscard]] const void* DeviceCreateHooks() const;
 
-        // Phase 2, AFTER the device: bind services and create the simulator rig.
+        // Phase 2, after device creation: bind services and create the simulator rig.
         // `simDesc.eyeExtent` is replaced by the runtime's recommended per-eye
         // extent when a headset was probed.
         [[nodiscard]] Expected<void> Initialize(RenderDevice&, FrameStream&, SimStereoRigDesc = {});
@@ -83,7 +83,7 @@ namespace vrf::xr
         // Leave VR immediately: drain + destroy the session (falls back to sim).
         void ExitVr();
 
-        // Politely ask the runtime to end the session; Poll() tears it down once
+        // Request that the runtime end the session; Poll() tears it down once
         // the runtime finishes stopping.
         void RequestExitVr();
 
@@ -99,8 +99,8 @@ namespace vrf::xr
         [[nodiscard]] const std::string& SystemName() const;           // "" when unavailable
         [[nodiscard]] Extent2D           RecommendedEyeExtent() const; // {0,0} when unavailable
 
-        // Which runtime answered the probe. Provenance for anything captured
-        // from the rig: the same headset hands out a different frustum under a
+        // Runtime that answered the probe, recorded as provenance for anything captured
+        // from the rig: the same headset reports a different frustum under a
         // different runtime. "" / 0 when unavailable.
         [[nodiscard]] const std::string& RuntimeName() const;
         [[nodiscard]] const std::string& RuntimeVersion() const;

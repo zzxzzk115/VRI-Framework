@@ -1,5 +1,5 @@
--- xr_triangle: validation example for the vrf::xr module - probe-first device
--- creation, XrSession multiview stereo on a runtime, SimStereoRig side-by-side
+-- xr_triangle: validation example for the vrf::xr module: probe-first device
+-- creation, XrSession multiview stereo on a runtime, and the SimStereoRig side-by-side
 -- desktop fallback (--sim). Shader handling mirrors the other examples.
 
 if has_config("vrf_cook_shaders") then

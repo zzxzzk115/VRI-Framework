@@ -3,8 +3,8 @@
 #include <cstring>
 #include <string>
 
-// stb_image implementation lives here (single definition for the whole library;
-// gltf_loader.cpp reuses these symbols via TINYGLTF_NO_INCLUDE_STB_IMAGE).
+// The stb_image implementation is defined here, once for the whole library;
+// gltf_loader.cpp reuses these symbols via TINYGLTF_NO_INCLUDE_STB_IMAGE.
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 

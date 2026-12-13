@@ -1,14 +1,14 @@
 /*
  * render_module.hpp - the embeddable rendering layer.
  *
- * RenderModule bundles a device + swapchain + per-frame command machinery + an
- * optional depth target, driven by the HOST's loop. It deliberately does NOT own
- * a window or an event loop: the host (an engine, editor, or vrf::Application)
- * supplies a native VriWindowHandle and calls BeginFrame -> record -> EndFrame.
- * This is how vrf embeds into a larger renderer/engine as a module / render server.
+ * RenderModule bundles a device, a swapchain, per-frame command machinery and an optional depth
+ * target, driven by the host's loop. It owns neither a window nor an event loop: the host (an
+ * engine, an editor or vrf::Application) supplies a native VriWindowHandle and calls BeginFrame,
+ * records, then calls EndFrame. This allows vrf to be embedded in a larger renderer or engine as a
+ * module or render server.
  *
- * RenderModule is non-movable and heap-owned (Create returns a unique_ptr): the
- * swapchain and frame hold pointers back to the embedded RenderDevice.
+ * RenderModule is non-movable and heap-owned (Create returns a unique_ptr) because the swapchain
+ * and frame hold pointers to the embedded RenderDevice.
  */
 #pragma once
 
@@ -46,11 +46,11 @@ namespace vrf
         bool            enableImGui   = false; // query VRI's imgui renderer (needs VRF_WITH_IMGUI)
     };
 
-    // Handed back by BeginFrame: a command buffer already inside the default render pass
-    // (color [+ depth] bound and cleared, viewport/scissor set). Record draws into `cmd`.
+    // Returned by BeginFrame: a command buffer already inside the default render pass (color and
+    // optional depth bound and cleared, viewport and scissor set). Draws are recorded into `cmd`.
     struct FrameContext
     {
-        bool              valid      = false; // false => acquire was out of date; Resize() and skip
+        bool              valid      = false; // false: acquire was out of date; Resize() and skip
         VriCommandBuffer* cmd        = nullptr;
         VriTexture*       backbuffer = nullptr;
         VriDescriptor*    colorView  = nullptr;
@@ -73,7 +73,7 @@ namespace vrf
         // the swapchain is out of date: call Resize() with the current window size and skip.
         [[nodiscard]] FrameContext BeginFrame();
 
-        // Close the pass, submit, and present. Pair with a valid BeginFrame().
+        // Close the pass, submit and present. Paired with a valid BeginFrame().
         void EndFrame();
 
         void Resize(Extent2D extent);
@@ -92,7 +92,8 @@ namespace vrf
         // Create the imgui renderer with a font atlas (RGBA8, from io.Fonts->GetTexDataAsRGBA32);
         // returns the font texture view to set as ImGui's default texture id.
         [[nodiscard]] Expected<VriDescriptor*> InitImGui(const void* fontPixels, uint32_t width, uint32_t height);
-        // Flatten + stage this frame's ImGui geometry. Call after ImGui::Render(), before BeginFrame().
+        // Flatten and stage this frame's ImGui geometry. Call after ImGui::Render() and before
+        // BeginFrame().
         void UploadImGui(ImDrawData* drawData);
 #endif
 
@@ -109,7 +110,7 @@ namespace vrf
         VriTexture*      m_depthTexture = nullptr;
         VriDescriptor*   m_depthView    = nullptr;
 
-        // transient per-frame state (valid between BeginFrame and EndFrame)
+        // Transient per-frame state, valid between BeginFrame and EndFrame.
         VriTexture*    m_backbuffer = nullptr;
         VriDescriptor* m_colorView  = nullptr;
         bool           m_inFrame    = false;

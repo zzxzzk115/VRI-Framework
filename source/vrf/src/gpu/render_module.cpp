@@ -144,7 +144,7 @@ namespace vrf
         VriCommandBuffer* cmd = m_frame.Begin();
 
 #if defined(VRF_WITH_IMGUI)
-        // Staging -> device copy for the UI geometry, recorded OUTSIDE the render pass.
+        // Copy the staged UI geometry to device buffers; recorded outside the render pass.
         if (m_imguiReady && m_guiHasData)
             m_guiApi.CmdCopyImguiData(cmd, m_gui);
 #endif
@@ -229,7 +229,7 @@ namespace vrf
         VriCommandBuffer*       cmd = m_frame.Cmd();
 
 #if defined(VRF_WITH_IMGUI)
-        // UI draws go on top of the scene, INSIDE the render pass.
+        // UI draws are recorded on top of the scene, inside the render pass.
         if (m_imguiReady && m_guiHasData)
             m_guiApi.CmdDrawImgui(cmd, m_gui, &m_guiData);
 #endif
@@ -282,8 +282,8 @@ namespace vrf
         if (!m_imguiReady)
             return;
 
-        // Flatten ImDrawData (per-list buffers + list-relative offsets) into the neutral
-        // VriImguiDrawData the renderer consumes (one buffer each, global offsets).
+        // Flatten ImDrawData (per-list buffers with list-relative offsets) into the neutral
+        // VriImguiDrawData the renderer consumes (one buffer of each kind, global offsets).
         m_guiVertices.clear();
         m_guiIndices.clear();
         m_guiCommands.clear();
