@@ -1,6 +1,5 @@
--- Dependency declarations. Packages resolve from the author's xmake-repo
--- (added in the top-level xmake.lua). Backend selection forwards the framework's
--- vrf_backend_* options to the vri package.
+-- Dependency declarations. Packages resolve from the xmake-repo added in the top-level
+-- xmake.lua. The vrf_backend_* options are forwarded to the vri package.
 
 local vri_configs = {
     vulkan = has_config("vrf_backend_vulkan"),
@@ -9,44 +8,36 @@ local vri_configs = {
     d3d12  = has_config("vrf_backend_d3d12"),
     metal  = has_config("vrf_backend_metal"),
 }
--- v0.1.16 adds Metal argument-buffer bindless: a descriptor set is promoted to a Metal 3
--- argument buffer when it declares bindless intent or no longer fits the direct argument
--- tables, so a material-texture array is no longer capped at Metal's 128-per-stage limit.
--- VriDeviceDesc grew bindlessTextureMaxNum / bindlessSamplerMaxNum at the END of the struct
--- (additive; existing offsets unchanged), which is why this is a pin move and nothing else.
--- v0.1.18 forwards Vulkan debug names and command labels even with validation disabled.
+-- Minimum v0.1.16 for bindless descriptor sets on Metal (argument buffers) and v0.1.18 for
+-- Vulkan debug names and command labels without the validation layer.
 add_requires("vri v0.1.18", {configs = vri_configs})
 
 -- glm: math types used across the framework's public API.
 add_requires("glm")
 
--- fg (skaarj1989/FrameGraph): the graph core under the vrf::fg framegraph module.
--- Passes declare create/read/write; fg culls, orders, and drives the transient
--- pool + barrier hooks (vrf/fg/*). Public - pass code includes <fg/FrameGraph.hpp>.
+-- fg (skaarj1989/FrameGraph): the graph core of the vrf::fg module. Passes declare
+-- create/read/write; fg culls and orders them and calls the transient-pool and barrier hooks
+-- in vrf/fg. Public, because pass code includes <fg/FrameGraph.hpp>.
 add_requires("fg")
 
--- vshadersystem: runtime shader-variant loader (a cooked .vshlib -> SPIR-V/WGSL per variant),
--- so shaders can be keyed by mesh vertex attributes (VTX_HAS_*). Prebuilt per platform; the
--- runtime loader links spirv-cross/glslang/xxhash and is confined to the framework's .cpp.
--- v1.1.0 adds DXBC/DXIL bytecode targets + `vshaderc strip`, so a cooked .vshlib can carry
--- Vulkan/OpenGL/Metal (SPIR-V), WebGPU (WGSL) and Direct3D 12 (DXBC/DXIL) and be stripped to the
--- shipping targets. (v1.0.1 already defaulted the matrix layout to column-major for glm.)
--- v1.2.0 adds tessellation (hull/domain) entry-point cooking, which vrf::ShaderStage::
--- TessControl/TessEval resolve against.
--- v1.3.0 exposes shader source/line metadata independently of CPU build mode.
+-- vshadersystem: runtime loader for cooked shader libraries (.vshlib), which hold SPIR-V, WGSL
+-- and DXBC/DXIL per shader variant, so that shaders can be keyed by mesh vertex attributes
+-- (VTX_HAS_*). Prebuilt per platform; its use is confined to the framework's .cpp files.
+-- Minimum v1.2.0 for tessellation entry points and v1.3.0 for shader source and line metadata
+-- in release builds.
 add_requires("vshadersystem v1.3.0", {configs = {debug = is_mode("debug")}})
 
--- Offline cook tool (the vshaderc CLI) - opt-in, to regenerate the committed .vshlib and to strip
--- it to the compiled-in backends at build time.
+-- Offline cook tool (the vshaderc CLI), optional: regenerates the committed .vshlib files and
+-- strips them to the compiled-in backends at build time.
 if has_config("vrf_cook_shaders") then
     add_requires("vshadersystem~host v1.3.0", {kind = "binary"})
 end
 
--- Minimal single-header asset loaders (used only inside the loader .cpp files).
--- (dds-ktx is vendored as a single header under source/vrf/src/asset/loaders/.)
+-- Single-header asset loaders, used only inside the loader .cpp files. dds-ktx is vendored
+-- under source/vrf/src/asset/loaders/thirdparty. The glTF loader uses the tinygltf 2.x API.
 add_requires("stb")
 add_requires("tinyobjloader")
-add_requires("tinygltf")
+add_requires("tinygltf 2.9.x")
 if has_config("vrf_loader_fbx") then
     add_requires("openfbx v0.9")
 end
@@ -63,19 +54,20 @@ if has_config("vrf_bake_bc7") and has_config("vrf_bake_bc7_simd") and
     add_requires("ispc 1.28.2", {host = true})
 end
 
--- Draco decompression (opt-in): tinygltf decodes KHR_draco_mesh_compression when linked with draco.
+-- Draco decompression (optional): tinygltf decodes KHR_draco_mesh_compression when linked with
+-- draco.
 if has_config("vrf_loader_draco") then
     add_requires("draco")
 end
 
--- OpenXR loader for vrf::xr (opt-in). vulkan-headers only for the Vulkan types in the
--- OpenXR<->Vulkan binding structs (no Vulkan functions are called from vrf).
+-- OpenXR loader for vrf::xr (optional). vulkan-headers provides the Vulkan types of the OpenXR
+-- graphics-binding structs; vrf calls no Vulkan functions.
 if has_config("vrf_with_openxr") then
     add_requires("openxr")
     add_requires("vulkan-headers 1.4.335")
 end
 
--- Tracy profiler (opt-in): CPU zones via vrf/core/profiling.hpp (VRF_ZONE).
+-- Tracy profiler (optional): CPU zones via vrf/core/profiling.hpp (VRF_ZONE).
 if has_config("vrf_with_tracy") then
     add_requires("tracy")
 end
@@ -96,12 +88,11 @@ if has_config("vrf_with_imgui") then
     }})
 end
 
--- Optional vplot. No VRI dependency of its own: vplot's own vri/imgui example is gated behind
--- its vplot_build_examples option, so the package pulls only agg (vendored) + freetype + zlib.
--- That is what keeps vrf -> vplot acyclic even though vplot's example consumes VRI.
+-- Optional vplot. The package depends only on agg (vendored), freetype and zlib; its example,
+-- which uses VRI, is not built, so the dependency graph stays acyclic.
 if has_config("vrf_with_vplot") then
-    -- >= 0.1.1: 0.1.0 renders no text at all when linked as a package (it looks for a font file
-    -- by walking up from the working directory, and skips text rather than failing without one).
+    -- Minimum 0.1.1: 0.1.0 finds its font only relative to the working directory and renders
+    -- no text when used as a package.
     add_requires("vplot 0.1.1")
 end
 
@@ -115,15 +106,14 @@ if has_config("vrf_build_tests") then
     add_requires("doctest")
 end
 
--- Gaussian Splatting stack (always built - small): GaussForge (a trimmed fork - no SOG/CLI/WASM)
--- plus Niantic's spz, both vendored as source under external/. Declared as their own static libs
--- so the third-party sources stay out of the vrf lib's own compilation. Mirrors vasset's wiring.
+-- Gaussian splatting loaders: GaussForge (a reduced fork without SOG, CLI and WASM support) and
+-- Niantic's spz, both vendored as source under external/ and built as separate static
+-- libraries.
 --
--- These stay DEFAULT targets on purpose: `xmake install` only installs default targets, and vrf
--- is a static lib, so the vendored archives must ship next to vrf.lib or a consumer that touches
--- the gaussian-splat loader link-fails on undefined gf::/spz symbols. Their headers are private
--- (confined to gaussian_splat_loader.cpp), hence {install = false} - they are listed only so the
--- files show up in generated IDE projects.
+-- Both are default targets because `xmake install` installs only default targets: vrf is a
+-- static library, so a consumer of the Gaussian splat loader needs these archives next to it.
+-- Their headers are private to gaussian_splat_loader.cpp, hence {install = false}; they are
+-- listed so that the files appear in generated IDE projects.
 add_requires("zlib")
 
 target("spz")

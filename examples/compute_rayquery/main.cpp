@@ -55,22 +55,22 @@ int main()
     }
 
     // ---- one AABB (procedural) around a unit sphere -----------------------
-    const float         aabb[6]      = {-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
-    VriBuffer*          vertexBuffer = nullptr; // AABB build input
+    const float         aabb[6]    = {-1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
+    VriBuffer*          aabbBuffer = nullptr; // AABB build input
     const VriBufferDesc aabbDesc {.size           = sizeof(aabb),
                                   .usage          = VriBufferUsage_AccelerationBuildInput,
                                   .memoryLocation = VriMemoryLocation_HostUpload};
-    if (!vrf::Succeeded(core.CreateBuffer(device.Handle(), &aabbDesc, &vertexBuffer)))
+    if (!vrf::Succeeded(core.CreateBuffer(device.Handle(), &aabbDesc, &aabbBuffer)))
     {
         std::fprintf(stderr, "[compute-rayquery] aabb buffer creation failed\n");
         return 1;
     }
-    std::memcpy(core.MapBuffer(vertexBuffer, 0, sizeof(aabb)), aabb, sizeof(aabb));
-    core.UnmapBuffer(vertexBuffer);
+    std::memcpy(core.MapBuffer(aabbBuffer, 0, sizeof(aabb)), aabb, sizeof(aabb));
+    core.UnmapBuffer(aabbBuffer);
 
     auto blas = vrf::Blas::CreateAabbs(device,
                                        {VriAsAabbsDesc {
-                                           .buffer = vertexBuffer,
+                                           .buffer = aabbBuffer,
                                            .count  = 1,
                                        }});
     if (!blas)
@@ -217,7 +217,7 @@ int main()
     core.DestroyBuffer(readback);
     core.DestroyDescriptor(outView);
     core.DestroyBuffer(outBuffer);
-    core.DestroyBuffer(vertexBuffer);
+    core.DestroyBuffer(aabbBuffer);
     core.DestroyPipeline(*pipeline);
     core.DestroyPipelineLayout(layoutInfo->handle);
 

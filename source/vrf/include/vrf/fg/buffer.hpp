@@ -2,8 +2,8 @@
  * buffer.hpp - the buffer object flowing through the frame graph.
  *
  * Mirrors fg::Texture: carries the buffer's last-known access/stage state for
- * VRI's explicit barriers plus a cached view descriptor per view type, and a
- * persistent mapping for host-visible buffers (per-frame uploads).
+ * VRI's explicit barriers plus a cached view descriptor per view type. Host-visible
+ * buffers are written through Write(), which maps the range for the duration of the copy.
  */
 #pragma once
 
