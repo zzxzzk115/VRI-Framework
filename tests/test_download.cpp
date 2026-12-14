@@ -190,4 +190,21 @@ TEST_CASE("ExtractZip restores nested files and rejects entries outside the dire
     CHECK_FALSE(vrf::net::ExtractZip(scratch.root / "absent.zip", scratch.root / "out3").has_value());
 }
 
+TEST_CASE("ExtractZip does not write through a symbolic link in the directory")
+{
+    Scratch scratch;
+    fs::create_directories(scratch.root / "elsewhere");
+    fs::create_directories(scratch.root / "out");
+    std::error_code linked;
+    fs::create_directory_symlink(scratch.root / "elsewhere", scratch.root / "out" / "a", linked);
+    if (linked)
+        return; // the platform or the account does not allow symbolic links
+
+    const fs::path archive = scratch.root / "link.zip";
+    REQUIRE(mz_zip_add_mem_to_archive_file_in_place(
+        archive.string().c_str(), "a/file.txt", "x", 1, nullptr, 0, MZ_DEFAULT_COMPRESSION));
+    CHECK_FALSE(vrf::net::ExtractZip(archive, scratch.root / "out").has_value());
+    CHECK_FALSE(fs::exists(scratch.root / "elsewhere" / "file.txt"));
+}
+
 #endif // VRF_TEST_DOWNLOAD

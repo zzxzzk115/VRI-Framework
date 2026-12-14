@@ -145,7 +145,10 @@ namespace vrf::net
 #endif
             const CURLcode code = curl_easy_perform(curl);
             curl_easy_cleanup(curl);
+            // A write that failed only when the buffer was flushed (a full disk, for example)
+            // shows here, not in the callback.
             transfer.file.close();
+            const bool written = !transfer.file.fail();
 
             if (progress.cancel.load(std::memory_order_relaxed))
             {
@@ -160,6 +163,11 @@ namespace vrf::net
                 if (!transfer.started && transfer.resumeFrom != 0)
                     fs::remove(partial, ignored);
                 return Attempt::Retry;
+            }
+            if (!written)
+            {
+                message = "cannot write " + partial.string();
+                return Attempt::Fatal;
             }
             if (!options.sha256.empty() && transfer.hash.Finish() != options.sha256)
             {
@@ -191,6 +199,21 @@ namespace vrf::net
                 if (part == "..")
                     return false;
             return true;
+        }
+
+        // True if a component of `relative` below `directory` exists as a symbolic link. Writing
+        // through such a link would leave the directory although the entry name is safe.
+        bool crossesSymlink(const fs::path& directory, const fs::path& relative)
+        {
+            fs::path current = directory;
+            for (const auto& part : relative)
+            {
+                current /= part;
+                std::error_code ignored;
+                if (fs::is_symlink(fs::symlink_status(current, ignored)))
+                    return true;
+            }
+            return false;
         }
     } // namespace
 
@@ -271,6 +294,8 @@ namespace vrf::net
                 return fail("unreadable directory entry");
             if (!isSafeEntry(stat.m_filename))
                 return fail(std::string {"entry outside the target directory: "} + stat.m_filename);
+            if (crossesSymlink(directory, fs::path {stat.m_filename}))
+                return fail(std::string {"entry passes through a symbolic link: "} + stat.m_filename);
 
             const fs::path  target = directory / fs::path {stat.m_filename};
             std::error_code created;
