@@ -190,6 +190,25 @@ TEST_CASE("ExtractZip restores nested files and rejects entries outside the dire
     CHECK_FALSE(vrf::net::ExtractZip(scratch.root / "absent.zip", scratch.root / "out3").has_value());
 }
 
+TEST_CASE("ExtractZip removes a truncated entry and Sha256File reports a missing file")
+{
+    Scratch           scratch;
+    const std::string data    = payload();
+    const fs::path    archive = scratch.root / "one.zip";
+    REQUIRE(mz_zip_add_mem_to_archive_file_in_place(
+        archive.string().c_str(), "data.bin", data.data(), data.size(), nullptr, 0, MZ_DEFAULT_COMPRESSION));
+
+    vrf::net::TransferProgress progress;
+    progress.cancel.store(true);
+    CHECK_FALSE(vrf::net::ExtractZip(archive, scratch.root / "out", &progress).has_value());
+    CHECK_FALSE(fs::exists(scratch.root / "out" / "data.bin"));
+
+    CHECK_FALSE(vrf::Sha256File(scratch.root / "absent.bin").has_value());
+    const auto hashed = vrf::Sha256File(archive);
+    REQUIRE(hashed.has_value());
+    CHECK(hashed->size() == 64);
+}
+
 TEST_CASE("ExtractZip does not write through a symbolic link in the directory")
 {
     Scratch scratch;
