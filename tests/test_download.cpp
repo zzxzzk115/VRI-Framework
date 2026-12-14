@@ -123,9 +123,40 @@ TEST_CASE("DownloadFile keeps a partial file when the source cannot be reached")
     write(partial, std::string(1000, 'p'));
 
     // Nothing listens on the discard port of the local host, so the connection is refused.
-    const auto done = vrf::net::DownloadFile("http://127.0.0.1:9/file.bin", target, {.attempts = 1});
+    const auto done =
+        vrf::net::DownloadFile("http://127.0.0.1:9/file.bin", target, {.sha256 = digest("x"), .attempts = 1});
     CHECK_FALSE(done.has_value());
     CHECK(fs::file_size(partial) == 1000);
+}
+
+TEST_CASE("DownloadFile does not continue a partial file without a digest")
+{
+    Scratch           scratch;
+    const std::string data = payload();
+    write(scratch.root / "source.bin", data);
+    const fs::path target = scratch.root / "copy.bin";
+    write(fs::path {target}.concat(".part"), std::string(100000, 'z'));
+
+    const auto done = vrf::net::DownloadFile(fileUrl(scratch.root / "source.bin"), target);
+    REQUIRE_MESSAGE(done.has_value(), done.error().message);
+    CHECK(read(target) == data);
+}
+
+TEST_CASE("ExtractZip reports a directory that cannot be created")
+{
+    Scratch scratch;
+    fs::create_directories(scratch.root / "out");
+    write(scratch.root / "out" / "a", "a file where the archive has a directory");
+
+    const fs::path archive = scratch.root / "dir.zip";
+    REQUIRE(mz_zip_add_mem_to_archive_file_in_place(
+        archive.string().c_str(), "a/", nullptr, 0, nullptr, 0, MZ_DEFAULT_COMPRESSION));
+    CHECK_FALSE(vrf::net::ExtractZip(archive, scratch.root / "out").has_value());
+
+    const fs::path nested = scratch.root / "nested.zip";
+    REQUIRE(mz_zip_add_mem_to_archive_file_in_place(
+        nested.string().c_str(), "a/file.txt", "x", 1, nullptr, 0, MZ_DEFAULT_COMPRESSION));
+    CHECK_FALSE(vrf::net::ExtractZip(nested, scratch.root / "out").has_value());
 }
 
 TEST_CASE("DownloadFile continues a partial file")

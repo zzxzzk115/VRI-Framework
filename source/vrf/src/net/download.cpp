@@ -79,9 +79,11 @@ namespace vrf::net
             Transfer        transfer;
             transfer.progress = &progress;
 
-            // Hash the bytes of an earlier attempt, so the digest covers the whole file.
+            // Hash the bytes of an earlier attempt, so the digest covers the whole file. Without a
+            // digest nothing would show that the partial file belongs to another version of the
+            // resource, so it is continued only when the result can be verified.
             if (const auto size = fs::exists(partial, ignored) ? fs::file_size(partial, ignored) : 0;
-                size > 0 && (options.expectedSize == 0 || size < options.expectedSize))
+                !options.sha256.empty() && size > 0 && (options.expectedSize == 0 || size < options.expectedSize))
             {
                 std::ifstream     existing {partial, std::ios::binary};
                 std::vector<char> buffer(1 << 20);
@@ -345,9 +347,13 @@ namespace vrf::net
             if (mz_zip_reader_is_file_a_directory(&zip, i))
             {
                 fs::create_directories(target, created);
+                if (created)
+                    return fail("cannot create " + target.string() + ": " + created.message());
                 continue;
             }
             fs::create_directories(target.parent_path(), created);
+            if (created)
+                return fail("cannot create " + target.parent_path().string() + ": " + created.message());
             EntryOutput output;
             output.progress = &state;
             output.before   = done;

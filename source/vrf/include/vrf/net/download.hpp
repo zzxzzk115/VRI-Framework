@@ -33,7 +33,8 @@ namespace vrf::net
 
     struct DownloadOptions
     {
-        // Expected SHA-256 digest in lower-case hexadecimal. Empty skips the verification.
+        // Expected SHA-256 digest in lower-case hexadecimal. Empty skips the verification; a
+        // partial file is then not continued, because the result could not be checked.
         std::string sha256;
         // Size in bytes, if known in advance. Used for the progress display until the server
         // reports it, and to recognize a partial file that is already complete.
