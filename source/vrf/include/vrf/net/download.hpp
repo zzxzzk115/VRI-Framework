@@ -55,7 +55,8 @@ namespace vrf::net
                                               TransferProgress*            progress = nullptr);
 
     // Extracts a zip archive into `directory`, creating it if necessary. Existing files are
-    // overwritten. An entry whose name would place it outside `directory` is an error. The
+    // overwritten. An entry whose name would place it outside `directory`, or whose path passes
+    // through an existing symbolic link, is an error. The
     // progress counts uncompressed bytes.
     [[nodiscard]] Expected<void> ExtractZip(const std::filesystem::path& archive,
                                             const std::filesystem::path& directory,
