@@ -102,6 +102,32 @@ TEST_CASE("DownloadFile writes the file and verifies its digest")
     CHECK_FALSE(fs::exists(fs::path {target}.concat(".part")));
 }
 
+TEST_CASE("DownloadFile replaces an existing target")
+{
+    Scratch           scratch;
+    const std::string data = payload();
+    write(scratch.root / "source.bin", data);
+    const fs::path target = scratch.root / "copy.bin";
+    write(target, "old contents");
+
+    const auto done = vrf::net::DownloadFile(fileUrl(scratch.root / "source.bin"), target, {.sha256 = digest(data)});
+    REQUIRE_MESSAGE(done.has_value(), done.error().message);
+    CHECK(read(target) == data);
+}
+
+TEST_CASE("DownloadFile keeps a partial file when the source cannot be reached")
+{
+    Scratch        scratch;
+    const fs::path target  = scratch.root / "copy.bin";
+    const fs::path partial = fs::path {target}.concat(".part");
+    write(partial, std::string(1000, 'p'));
+
+    // Nothing listens on the discard port of the local host, so the connection is refused.
+    const auto done = vrf::net::DownloadFile("http://127.0.0.1:9/file.bin", target, {.attempts = 1});
+    CHECK_FALSE(done.has_value());
+    CHECK(fs::file_size(partial) == 1000);
+}
+
 TEST_CASE("DownloadFile continues a partial file")
 {
     Scratch           scratch;
