@@ -32,14 +32,12 @@ namespace vrf::net
             Sha256            hash;
             TransferProgress* progress {nullptr};
             uint64_t          resumeFrom {0}; // bytes already in the file when the request was sent
-            bool              started {false};
         };
 
         size_t onData(char* data, size_t size, size_t count, void* user)
         {
             auto&        transfer = *static_cast<Transfer*>(user);
             const size_t bytes    = size * count;
-            transfer.started      = true;
             transfer.file.write(data, static_cast<std::streamsize>(bytes));
             if (!transfer.file)
                 return 0; // reported by libcurl as a write error
@@ -152,7 +150,9 @@ namespace vrf::net
                 }
             }
 #endif
-            const CURLcode code = curl_easy_perform(curl);
+            const CURLcode code   = curl_easy_perform(curl);
+            long           status = 0;
+            curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
             curl_easy_cleanup(curl);
             // A write that failed only when the buffer was flushed (a full disk, for example)
             // shows here, not in the callback.
@@ -167,9 +167,10 @@ namespace vrf::net
             if (code != CURLE_OK)
             {
                 message = std::format("{}: {}", url, error[0] != '\0' ? error : curl_easy_strerror(code));
-                // A request that was refused outright (for example by a server without support for
-                // range requests) must not be repeated with the same partial file.
-                if (!transfer.started && transfer.resumeFrom != 0)
+                // A server that does not accept the range (no support for range requests, or the
+                // partial file is not a prefix of what it serves) would refuse it again. Any other
+                // failure, such as a lost connection, keeps the partial file for the next attempt.
+                if (transfer.resumeFrom != 0 && (code == CURLE_RANGE_ERROR || status == 416))
                     fs::remove(partial, ignored);
                 return Attempt::Retry;
             }
@@ -270,6 +271,12 @@ namespace vrf::net
                 case Attempt::Done: {
                     std::error_code renamed;
                     fs::rename(partial, target, renamed);
+                    // Not every standard library replaces an existing file on rename.
+                    if (renamed && fs::exists(target, created))
+                    {
+                        fs::remove(target, created);
+                        fs::rename(partial, target, renamed);
+                    }
                     if (renamed)
                         return MakeError("DownloadFile: cannot rename " + partial.string() + ": " + renamed.message());
                     return {};
