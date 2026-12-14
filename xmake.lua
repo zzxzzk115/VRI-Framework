@@ -1,6 +1,6 @@
 set_project("VRI-Framework")
 
-set_version("0.1.4")
+set_version("0.1.5")
 
 set_languages("cxx23")
 

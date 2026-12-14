@@ -54,6 +54,11 @@ if has_config("vrf_bake_bc7") and has_config("vrf_bake_bc7_simd") and
     add_requires("ispc 1.28.2", {host = true})
 end
 
+-- Run-time download (optional): libcurl for the transfer, miniz for zip archives.
+if has_config("vrf_with_download") then
+    add_requires("libcurl", "miniz")
+end
+
 -- Draco decompression (optional): tinygltf decodes KHR_draco_mesh_compression when linked with
 -- draco.
 if has_config("vrf_loader_draco") then

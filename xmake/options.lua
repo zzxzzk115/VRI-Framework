@@ -38,6 +38,14 @@ option("vrf_window_glfw")
     set_description("Build the GLFW window backend")
 option_end()
 
+-- HTTP(S) download with retry and resume, and zip extraction (vrf/net/download.hpp), for
+-- assets that are fetched at run time. Opt-in because it adds libcurl and miniz.
+option("vrf_with_download")
+    set_default(false)
+    set_showmenu(true)
+    set_description("Enable file download and zip extraction (libcurl, miniz)")
+option_end()
+
 -- KTX2 texture loading via libktx, a heavy dependency (CMake, astc-encoder, zstd). Opt-in so
 -- the default build stays minimal; DDS and KTX1 always load through the vendored dds-ktx header.
 option("vrf_loader_ktx2")

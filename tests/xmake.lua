@@ -16,6 +16,9 @@ target("vrf-tests")
     if has_config("vrf_loader_fbx") then
         add_defines("VRF_TEST_FBX")
     end
+    if has_config("vrf_with_download") then
+        add_defines("VRF_TEST_DOWNLOAD")
+    end
     if has_config("vrf_loader_ktx2") then
         add_defines("VRF_TEST_KTX2")
         add_packages("ktx")

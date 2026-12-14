@@ -90,6 +90,13 @@ target("vrf")
         add_packages("openxr", "vulkan-headers", {public = true})
     end
 
+    -- Optional download module (vrf::net). The net/ TUs compile empty without
+    -- VRF_WITH_DOWNLOAD. Public: the static libcurl and miniz must reach the consumer's link.
+    if has_config("vrf_with_download") then
+        add_defines("VRF_WITH_DOWNLOAD", {public = true})
+        add_packages("libcurl", "miniz", {public = true})
+    end
+
     -- Optional Tracy zones (vrf/core/profiling.hpp). Public so app code can use
     -- VRF_ZONE and connect with the same client.
     if has_config("vrf_with_tracy") then

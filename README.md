@@ -139,6 +139,7 @@ xmake run vrf_example_triangle
 | `vrf_with_openxr` | `false` | OpenXR (VR/stereo) support, Vulkan only |
 | `vrf_with_imgui` | `true` | Dear ImGui backend |
 | `vrf_with_tracy` | `false` | Tracy CPU profiling zones |
+| `vrf_with_download` | `false` | File download with retry and resume, zip extraction (libcurl, miniz) |
 | `vrf_loader_ktx2` | `false` | KTX2 texture loader (libktx; heavy) |
 | `vrf_loader_draco` | `false` | Draco-compressed glTF |
 | `vrf_loader_fbx` | `false` | Static FBX via OpenFBX v0.9; includes explicit ORCA material convention |

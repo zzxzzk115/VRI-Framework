@@ -7,6 +7,9 @@
 #include "vrf/core/math.hpp"
 #include "vrf/core/profiling.hpp"
 #include "vrf/core/result.hpp"
+#include "vrf/core/sha256.hpp"
+
+#include "vrf/net/download.hpp"
 
 #include "vrf/platform/window.hpp"
 
