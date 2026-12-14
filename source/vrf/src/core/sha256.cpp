@@ -112,6 +112,9 @@ namespace vrf
         std::vector<char> buffer(1 << 20);
         while (file.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) || file.gcount() > 0)
             hash.Update(buffer.data(), static_cast<size_t>(file.gcount()));
+        // A read that stopped on an error would otherwise yield the digest of a prefix.
+        if (file.bad())
+            return MakeError("Sha256File: cannot read " + path.string());
         return hash.Finish();
     }
 } // namespace vrf

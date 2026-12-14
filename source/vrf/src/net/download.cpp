@@ -90,7 +90,16 @@ namespace vrf::net
                 while (existing.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) ||
                        existing.gcount() > 0)
                     transfer.hash.Update(buffer.data(), static_cast<size_t>(existing.gcount()));
-                transfer.resumeFrom = size;
+                // Bytes that cannot be read back cannot be continued either.
+                if (existing.bad())
+                {
+                    transfer.hash = Sha256 {};
+                    fs::remove(partial, ignored);
+                }
+                else
+                {
+                    transfer.resumeFrom = size;
+                }
             }
             transfer.file.open(partial,
                                std::ios::binary | (transfer.resumeFrom != 0 ? std::ios::app : std::ios::trunc));
@@ -201,6 +210,27 @@ namespace vrf::net
             return true;
         }
 
+        // Output of one archive entry, written in the blocks miniz hands over.
+        struct EntryOutput
+        {
+            std::ofstream     file;
+            TransferProgress* progress {nullptr};
+            uint64_t          before {0}; // uncompressed bytes of the entries already extracted
+        };
+
+        size_t onEntryData(void* user, mz_uint64 offset, const void* data, size_t size)
+        {
+            auto& output = *static_cast<EntryOutput*>(user);
+            // Returning fewer bytes than were offered makes miniz stop the extraction.
+            if (output.progress->cancel.load(std::memory_order_relaxed))
+                return 0;
+            output.file.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
+            if (!output.file)
+                return 0;
+            output.progress->bytesDone.store(output.before + offset + size, std::memory_order_relaxed);
+            return size;
+        }
+
         // True if a component of `relative` below `directory` exists as a symbolic link. Writing
         // through such a link would leave the directory although the entry name is safe.
         bool crossesSymlink(const fs::path& directory, const fs::path& relative)
@@ -305,9 +335,23 @@ namespace vrf::net
                 continue;
             }
             fs::create_directories(target.parent_path(), created);
-            if (!mz_zip_reader_extract_to_file(&zip, i, target.string().c_str(), 0))
+            EntryOutput output;
+            output.progress = &state;
+            output.before   = done;
+            output.file.open(target, std::ios::binary | std::ios::trunc);
+            if (!output.file)
+                return fail("cannot write " + target.string());
+            const bool extracted = mz_zip_reader_extract_to_callback(&zip, i, &onEntryData, &output, 0);
+            output.file.close();
+            if (!extracted || output.file.fail())
+            {
+                // Do not leave a truncated file that looks like the entry.
+                fs::remove(target, created);
+                if (state.cancel.load(std::memory_order_relaxed))
+                    return fail("extraction cancelled");
                 return fail(std::string {"cannot extract "} + stat.m_filename + ": " +
-                            mz_zip_get_error_string(mz_zip_get_last_error(&zip)));
+                            (extracted ? "write error" : mz_zip_get_error_string(mz_zip_get_last_error(&zip))));
+            }
             done += stat.m_uncomp_size;
             state.bytesDone.store(done, std::memory_order_relaxed);
         }
