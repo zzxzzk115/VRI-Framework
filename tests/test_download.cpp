@@ -209,6 +209,31 @@ TEST_CASE("ExtractZip removes a truncated entry and Sha256File reports a missing
     CHECK(hashed->size() == 64);
 }
 
+TEST_CASE("ExtractZip keeps entry names longer than the fixed-size name of the file stat")
+{
+    Scratch scratch;
+    // Twelve nested directories of 50 characters give a name of more than 511 bytes while the
+    // full path stays within the limits of the file system.
+    std::string name;
+    for (int i = 0; i < 12; ++i)
+        name += std::string(50, static_cast<char>('a' + i)) + '/';
+    name += "leaf.txt";
+    REQUIRE(name.size() > 511);
+
+    const fs::path archive = scratch.root / "long.zip";
+    REQUIRE(mz_zip_add_mem_to_archive_file_in_place(
+        archive.string().c_str(), name.c_str(), "deep", 4, nullptr, 0, MZ_DEFAULT_COMPRESSION));
+    const fs::path out       = scratch.root / "o";
+    const auto     extracted = vrf::net::ExtractZip(archive, out);
+    // A path this long may exceed the limit of the platform; then the entry must fail and not
+    // appear under a shortened name.
+    std::error_code ignored;
+    if (extracted)
+        CHECK(read(out / fs::path {name}) == "deep");
+    else
+        CHECK_FALSE(fs::exists(out / fs::path {name.substr(0, 511)}, ignored));
+}
+
 TEST_CASE("ExtractZip does not write through a symbolic link in the directory")
 {
     Scratch scratch;
