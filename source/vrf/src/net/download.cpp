@@ -322,12 +322,18 @@ namespace vrf::net
             mz_zip_archive_file_stat stat;
             if (!mz_zip_reader_file_stat(&zip, i, &stat))
                 return fail("unreadable directory entry");
-            if (!isSafeEntry(stat.m_filename))
-                return fail(std::string {"entry outside the target directory: "} + stat.m_filename);
-            if (crossesSymlink(directory, fs::path {stat.m_filename}))
-                return fail(std::string {"entry passes through a symbolic link: "} + stat.m_filename);
+            // The name in the file stat is cut off at a fixed length; read it in full.
+            std::string name(mz_zip_reader_get_filename(&zip, i, nullptr, 0), '\0');
+            if (name.empty() ||
+                mz_zip_reader_get_filename(&zip, i, name.data(), static_cast<mz_uint>(name.size())) == 0)
+                return fail("unreadable entry name");
+            name.pop_back(); // terminating zero written by miniz
+            if (!isSafeEntry(name))
+                return fail("entry outside the target directory: " + name);
+            if (crossesSymlink(directory, fs::path {name}))
+                return fail("entry passes through a symbolic link: " + name);
 
-            const fs::path  target = directory / fs::path {stat.m_filename};
+            const fs::path  target = directory / fs::path {name};
             std::error_code created;
             if (mz_zip_reader_is_file_a_directory(&zip, i))
             {
@@ -349,7 +355,7 @@ namespace vrf::net
                 fs::remove(target, created);
                 if (state.cancel.load(std::memory_order_relaxed))
                     return fail("extraction cancelled");
-                return fail(std::string {"cannot extract "} + stat.m_filename + ": " +
+                return fail("cannot extract " + name + ": " +
                             (extracted ? "write error" : mz_zip_get_error_string(mz_zip_get_last_error(&zip))));
             }
             done += stat.m_uncomp_size;
