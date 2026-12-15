@@ -91,7 +91,7 @@ option_end()
 option("vrf_with_openxr")
     set_default(false)
     set_showmenu(true)
-    set_description("Enable OpenXR support (vrf::xr XrSystem/XrSession; needs the Vulkan backend)")
+    set_description("Enable OpenXR support (vrf::xr XrSystem/XrSession; Vulkan, or Metal on Apple platforms)")
 option_end()
 
 -- Optional Tracy profiler integration (zones in the frame stream, frame graph

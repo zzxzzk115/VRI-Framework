@@ -136,7 +136,7 @@ xmake run vrf_example_triangle
 | `vrf_window_sdl3` / `vrf_window_glfw` | `true` | Window backends |
 | `vrf_backend_vulkan` | `true` | Reference VRI backend |
 | `vrf_backend_gl` / `_wgpu` / `_d3d12` / `_metal` | `false` | Opt-in VRI backends |
-| `vrf_with_openxr` | `false` | OpenXR (VR/stereo) support, Vulkan only |
+| `vrf_with_openxr` | `false` | OpenXR (VR/stereo) support, on Vulkan, or Metal on macOS |
 | `vrf_with_imgui` | `true` | Dear ImGui backend |
 | `vrf_with_tracy` | `false` | Tracy CPU profiling zones |
 | `vrf_with_download` | `false` | File download with retry and resume, zip extraction (libcurl, miniz) |
