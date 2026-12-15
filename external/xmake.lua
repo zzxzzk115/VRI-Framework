@@ -10,7 +10,7 @@ local vri_configs = {
 }
 -- Minimum v0.1.16 for bindless descriptor sets on Metal (argument buffers) and v0.1.18 for
 -- Vulkan debug names and command labels without the validation layer.
-add_requires("vri v0.1.18", {configs = vri_configs})
+add_requires("vri v0.5.0", {configs = vri_configs})
 
 -- glm: math types used across the framework's public API.
 add_requires("glm")

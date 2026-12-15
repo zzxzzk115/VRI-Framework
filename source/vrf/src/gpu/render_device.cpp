@@ -121,14 +121,19 @@ namespace vrf
             return cb;
         }();
 
-        VriDeviceCreationDesc dd {};
-        dd.graphicsAPI       = ToVriApi(desc.api);
-        dd.enableValidation  = desc.validation ? VRI_TRUE : VRI_FALSE;
-        dd.bestEffort        = VRI_TRUE;
-        dd.enabledFeatures   = desc.enabledFeatures;
-        dd.nativeDisplay     = desc.nativeDisplay;
-        dd.nativeCreateInfo  = desc.nativeCreateInfo;
-        dd.callbackInterface = &s_callback;
+        // structSize is checked by vriCreateDevice.
+        VriDeviceCreationDesc dd = vriDefaultDeviceCreationDesc();
+        // vrf's shaders and projections write Y-up clip space, the convention VRI v0.1 applied on every
+        // backend. From VRI v0.3 the default is Vulkan's Y-down, which flips the image and the triangle
+        // winding; only the Vulkan backend reads this field.
+        dd.coordinates.clipSpaceY = VriClipSpaceY_Up;
+        dd.graphicsAPI            = ToVriApi(desc.api);
+        dd.enableValidation       = desc.validation ? VRI_TRUE : VRI_FALSE;
+        dd.bestEffort             = VRI_TRUE;
+        dd.enabledFeatures        = desc.enabledFeatures;
+        dd.nativeDisplay          = desc.nativeDisplay;
+        dd.nativeCreateInfo       = desc.nativeCreateInfo;
+        dd.callbackInterface      = &s_callback;
 
         VriDevice* device = nullptr;
         VriResult  r      = vriCreateDevice(&dd, &device);
