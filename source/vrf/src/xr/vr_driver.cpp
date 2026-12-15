@@ -53,7 +53,7 @@ namespace vrf::xr
 #if defined(VRF_WITH_OPENXR)
         if (desc.enableXr)
         {
-            auto probed = XrSystem::Probe({.applicationName = desc.applicationName});
+            auto probed = XrSystem::Probe({.applicationName = desc.applicationName, .metal = desc.metal});
             if (probed)
             {
                 driver.m_impl->system.emplace(std::move(*probed));
@@ -91,7 +91,7 @@ namespace vrf::xr
 #if defined(VRF_WITH_OPENXR)
         if (m_impl->system)
         {
-            return m_impl->system->VulkanCreateHooks();
+            return m_impl->system->DeviceCreateInfo();
         }
 #endif
         return nullptr;

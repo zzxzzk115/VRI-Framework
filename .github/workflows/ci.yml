@@ -87,7 +87,7 @@ jobs:
           xmake f -y -m release
           -p ${{ runner.os == 'Windows' && 'windows' || 'linux' }}
           ${{ runner.os == 'Windows' && '-a x64 --vs_toolset=14.44' || '' }}
-          --vrf_build_examples=${{ runner.os == 'Windows' && 'y' || 'n' }} --vrf_build_tests=y --vrf_with_download=y --vrf_loader_fbx=${{ matrix.fbx }} --policies=build.ccache:y
+          --vrf_build_examples=${{ runner.os == 'Windows' && 'y' || 'n' }} --vrf_build_tests=y --vrf_with_download=y --vrf_loader_fbx=${{ matrix.fbx }} --vrf_with_openxr=y --policies=build.ccache:y
 
       - name: Build
         run: git config --global pull.rebase false && xmake repo -u && xmake build -vD -y
@@ -124,6 +124,16 @@ jobs:
           vulkan-components: Vulkan-Headers, Vulkan-Loader
           vulkan-use-cache: true
 
+      # The openxr package builds with Python. xmake takes a Python on PATH only if it can
+      # import pip, setuptools and wheel; otherwise it builds Python from source, which
+      # fails on macos-latest (_ssl).
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install setuptools and wheel
+        run: python3 -m pip install setuptools wheel
+
       - name: Setup xmake
         uses: xmake-io/github-action-setup-xmake@v1
         with:
@@ -132,7 +142,7 @@ jobs:
           build-cache: true
 
       - name: Configure
-        run: xmake f -y -m release -p macosx --vrf_build_examples=y --vrf_build_tests=y --vrf_with_download=y --vrf_loader_fbx=y --policies=build.ccache:y
+        run: xmake f -y -m release -p macosx --vrf_build_examples=y --vrf_build_tests=y --vrf_with_download=y --vrf_loader_fbx=y --vrf_with_openxr=y --policies=build.ccache:y
 
       - name: Build
         run: git config --global pull.rebase false && xmake repo -u && xmake build -vD -y

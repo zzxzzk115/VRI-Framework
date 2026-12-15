@@ -10,7 +10,7 @@ local vri_configs = {
 }
 -- Minimum v0.1.16 for bindless descriptor sets on Metal (argument buffers) and v0.1.18 for
 -- Vulkan debug names and command labels without the validation layer.
-add_requires("vri v0.1.18", {configs = vri_configs})
+add_requires("vri v0.5.1", {configs = vri_configs})
 
 -- glm: math types used across the framework's public API.
 add_requires("glm")
@@ -66,9 +66,10 @@ if has_config("vrf_loader_draco") then
 end
 
 -- OpenXR loader for vrf::xr (optional). vulkan-headers provides the Vulkan types of the OpenXR
--- graphics-binding structs; vrf calls no Vulkan functions.
+-- graphics-binding structs; vrf calls no Vulkan functions. On macOS the loader is a shared
+-- library: the static one hides the libc++ exception RTTI from the application.
 if has_config("vrf_with_openxr") then
-    add_requires("openxr")
+    add_requires("openxr", {configs = {shared = is_plat("macosx")}})
     add_requires("vulkan-headers 1.4.335")
 end
 

@@ -1,6 +1,9 @@
 #if defined(VRF_WITH_OPENXR)
 
 #define XR_USE_GRAPHICS_API_VULKAN
+#if defined(__APPLE__)
+#define XR_USE_GRAPHICS_API_METAL
+#endif
 // clang-format off
 #include <vulkan/vulkan.h>
 #include <openxr/openxr.h>
@@ -20,6 +23,30 @@ namespace vrf::xr
 {
     namespace
     {
+        // MTLPixelFormat values (Metal/MTLPixelFormat.h), in which OpenXR reports the formats of a
+        // Metal swapchain. Spelled out so that this file needs no Objective-C.
+        constexpr int64_t kMtlRgba8Unorm     = 70;
+        constexpr int64_t kMtlRgba8UnormSrgb = 71;
+        constexpr int64_t kMtlBgra8Unorm     = 80;
+        constexpr int64_t kMtlBgra8UnormSrgb = 81;
+
+        [[nodiscard]] VriFormat toVriFormatMetal(const int64_t mtl)
+        {
+            switch (mtl)
+            {
+                case kMtlRgba8UnormSrgb:
+                    return VriFormat_RGBA8_SRGB;
+                case kMtlRgba8Unorm:
+                    return VriFormat_RGBA8_UNORM;
+                case kMtlBgra8UnormSrgb:
+                    return VriFormat_BGRA8_SRGB;
+                case kMtlBgra8Unorm:
+                    return VriFormat_BGRA8_UNORM;
+                default:
+                    return VriFormat_Unknown;
+            }
+        }
+
         [[nodiscard]] VriFormat toVriFormat(const int64_t vk)
         {
             switch (vk)
@@ -164,8 +191,9 @@ namespace vrf::xr
         impl->device   = &device;
         impl->instance = system.Instance();
 
-        // Native Vulkan handles for XrGraphicsBindingVulkanKHR. Meaningful only
-        // when the device was created through the system's create hooks.
+        // Native handles for the graphics binding. The Vulkan ones are meaningful only when the
+        // device was created through the system's create hooks; the Metal device must be the one
+        // the runtime required.
         VriInteropInterface interop {};
         if (!Succeeded(vriGetInterface(device.Handle(), VRI_INTERFACE_INTEROP, sizeof(interop), &interop)))
         {
@@ -177,16 +205,40 @@ namespace vrf::xr
             return MakeError("xr::XrSession: GetDeviceNativeHandles failed");
         }
 
+        const bool metal = system.UsesMetal();
+        if ((metal ? VriGraphicsAPI_Metal : VriGraphicsAPI_Vulkan) != native.api)
+        {
+            return MakeError(
+                "xr::XrSession: the device does not use the graphics API the OpenXR system was probed for");
+        }
+
         XrGraphicsBindingVulkanKHR binding {XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR};
-        binding.instance         = static_cast<VkInstance>(native.u.vulkan.instance);
-        binding.physicalDevice   = static_cast<VkPhysicalDevice>(native.u.vulkan.physicalDevice);
-        binding.device           = static_cast<VkDevice>(native.u.vulkan.device);
-        binding.queueFamilyIndex = native.u.vulkan.graphicsQueueFamilyIndex;
-        binding.queueIndex       = native.u.vulkan.graphicsQueueIndex;
+        const void*                bindingChain = &binding;
+#if defined(__APPLE__)
+        XrGraphicsBindingMetalKHR metalBinding {XR_TYPE_GRAPHICS_BINDING_METAL_KHR};
+        if (metal)
+        {
+            const auto* required = static_cast<const VriMetalCreateInfo*>(system.DeviceCreateInfo());
+            if (native.u.metal.device != required->device || !native.u.metal.commandQueue)
+            {
+                return MakeError("xr::XrSession: the Metal device is not the one the OpenXR runtime requires");
+            }
+            metalBinding.commandQueue = native.u.metal.commandQueue;
+            bindingChain              = &metalBinding;
+        }
+        else
+#endif
+        {
+            binding.instance         = static_cast<VkInstance>(native.u.vulkan.instance);
+            binding.physicalDevice   = static_cast<VkPhysicalDevice>(native.u.vulkan.physicalDevice);
+            binding.device           = static_cast<VkDevice>(native.u.vulkan.device);
+            binding.queueFamilyIndex = native.u.vulkan.graphicsQueueFamilyIndex;
+            binding.queueIndex       = native.u.vulkan.graphicsQueueIndex;
+        }
 
         {
             XrSessionCreateInfo ci {XR_TYPE_SESSION_CREATE_INFO};
-            ci.next     = &binding;
+            ci.next     = bindingChain;
             ci.systemId = system.SystemId();
             if (XR_FAILED(xrCreateSession(system.Instance(), &ci, &impl->session)))
             {
@@ -228,7 +280,7 @@ namespace vrf::xr
         }
 
         // One 2-layer array swapchain: both eyes in one image (multiview).
-        int64_t chosenVkFormat = 0;
+        int64_t chosenFormat = 0;
         {
             uint32_t formatCount = 0;
             xrEnumerateSwapchainFormats(impl->session, 0, &formatCount, nullptr);
@@ -236,10 +288,11 @@ namespace vrf::xr
             xrEnumerateSwapchainFormats(impl->session, formatCount, &formatCount, formats.data());
             for (const int64_t format : formats)
             {
-                if (toVriFormat(format) != VriFormat_Unknown)
+                const VriFormat vri = metal ? toVriFormatMetal(format) : toVriFormat(format);
+                if (vri != VriFormat_Unknown)
                 {
-                    chosenVkFormat    = format;
-                    impl->colorFormat = toVriFormat(format);
+                    chosenFormat      = format;
+                    impl->colorFormat = vri;
                     break;
                 }
             }
@@ -251,7 +304,7 @@ namespace vrf::xr
         {
             XrSwapchainCreateInfo ci {XR_TYPE_SWAPCHAIN_CREATE_INFO};
             ci.usageFlags  = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT;
-            ci.format      = chosenVkFormat;
+            ci.format      = chosenFormat;
             ci.sampleCount = 1;
             ci.width       = impl->eyeExtent.width;
             ci.height      = impl->eyeExtent.height;
@@ -264,20 +317,41 @@ namespace vrf::xr
             }
         }
 
-        // Wrap each swapchain VkImage as a VriTexture and a state-tracked fg wrapper.
+        // Wrap each swapchain image (VkImage or id<MTLTexture>) as a VriTexture and a
+        // state-tracked fg wrapper.
         {
             uint32_t imageCount = 0;
             xrEnumerateSwapchainImages(impl->swapchain, 0, &imageCount, nullptr);
-            std::vector<XrSwapchainImageVulkanKHR> images(imageCount, {XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
-            xrEnumerateSwapchainImages(
-                impl->swapchain, imageCount, &imageCount, reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()));
+            std::vector<void*> nativeImages;
+#if defined(__APPLE__)
+            if (metal)
+            {
+                std::vector<XrSwapchainImageMetalKHR> images(imageCount, {XR_TYPE_SWAPCHAIN_IMAGE_METAL_KHR});
+                xrEnumerateSwapchainImages(impl->swapchain,
+                                           imageCount,
+                                           &imageCount,
+                                           reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()));
+                for (const auto& image : images)
+                    nativeImages.push_back(image.texture);
+            }
+            else
+#endif
+            {
+                std::vector<XrSwapchainImageVulkanKHR> images(imageCount, {XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
+                xrEnumerateSwapchainImages(impl->swapchain,
+                                           imageCount,
+                                           &imageCount,
+                                           reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()));
+                for (const auto& image : images)
+                    nativeImages.push_back(image.image);
+            }
 
             impl->wrappedImages.resize(imageCount, nullptr);
             impl->targets.reserve(imageCount);
             for (uint32_t i = 0; i < imageCount; ++i)
             {
                 VriWrapTextureDesc wd {};
-                wd.nativeTexture  = images[i].image;
+                wd.nativeTexture  = nativeImages[i];
                 wd.desc.type      = VriTextureType_2DArray;
                 wd.desc.format    = impl->colorFormat;
                 wd.desc.width     = impl->eyeExtent.width;
