@@ -8,7 +8,7 @@
  * internal draining an enter/exit needs. Builds and runs sim-only when OpenXR
  * is unavailable or disabled.
  *
- * Startup (VR must interpose Vulkan device creation, so it is two-phase):
+ * Startup (VR must interpose device creation, so it is two-phase):
  *
  *   auto vr = vrf::xr::VrDriver::Probe({.applicationName = "app"});   // before the device
  *   vrf::RenderDeviceDesc dd;
@@ -45,6 +45,9 @@ namespace vrf::xr
     {
         std::string applicationName {"vrf-app"};
         bool        enableXr {true}; // false = never probe OpenXR (e.g. a --sim flag)
+        // The device will be created with the Metal backend: probe XR_KHR_metal_enable instead of
+        // XR_KHR_vulkan_enable2. Apple platforms only.
+        bool metal {false};
     };
 
     class VrDriver

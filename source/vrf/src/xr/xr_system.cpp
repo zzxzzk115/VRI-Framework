@@ -1,6 +1,9 @@
 #if defined(VRF_WITH_OPENXR)
 
 #define XR_USE_GRAPHICS_API_VULKAN
+#if defined(__APPLE__)
+#define XR_USE_GRAPHICS_API_METAL
+#endif
 // clang-format off
 // Order matters: vulkan.h must precede openxr_platform.h, which uses
 // VkInstance/VkDevice/... in the OpenXR<->Vulkan structs (types only, no calls).
@@ -64,6 +67,12 @@ namespace vrf::xr
         PFN_xrCreateVulkanDeviceKHR       createDevice {nullptr};
         PFN_vkGetInstanceProcAddr         gipa {nullptr};
         VriVulkanCreateHooks              hooks {};
+
+        // XR_KHR_metal_enable: the device the runtime requires, handed to the Metal backend.
+        bool metal {false};
+#if defined(__APPLE__)
+        VriMetalCreateInfo metalCreateInfo {};
+#endif
 
         ~Impl()
         {
@@ -135,10 +144,23 @@ namespace vrf::xr
     {
         auto impl = std::make_unique<Impl>();
 
-        // Instance with XR_KHR_vulkan_enable2 (the form runtimes like the Meta
-        // XR Simulator require).
+#if defined(__APPLE__)
+        impl->metal = desc.metal;
+#else
+        if (desc.metal)
         {
-            const char*          exts[] = {XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME};
+            return MakeError("xr::XrSystem::Probe: XR_KHR_metal_enable is available on Apple platforms only");
+        }
+#endif
+
+        // Instance with XR_KHR_vulkan_enable2 (the form runtimes like the Meta
+        // XR Simulator require), or XR_KHR_metal_enable for a Metal device.
+        {
+            const char* exts[] = {
+#if defined(__APPLE__)
+                impl->metal ? XR_KHR_METAL_ENABLE_EXTENSION_NAME :
+#endif
+                              XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME};
             XrInstanceCreateInfo ci {XR_TYPE_INSTANCE_CREATE_INFO};
             std::strncpy(
                 ci.applicationInfo.applicationName, desc.applicationName.c_str(), XR_MAX_APPLICATION_NAME_SIZE - 1);
@@ -183,28 +205,55 @@ namespace vrf::xr
             }
         }
 
-        // enable2 entry points are extension functions and are resolved dynamically.
+        // The graphics-binding entry points are extension functions and are resolved dynamically.
         auto load = [&](const char* name, auto& fp) {
             xrGetInstanceProcAddr(impl->instance, name, reinterpret_cast<PFN_xrVoidFunction*>(&fp));
         };
-        PFN_xrGetVulkanGraphicsRequirements2KHR getRequirements = nullptr;
-        load("xrGetVulkanGraphicsRequirements2KHR", getRequirements);
-        load("xrCreateVulkanInstanceKHR", impl->createInstance);
-        load("xrGetVulkanGraphicsDevice2KHR", impl->getDevice);
-        load("xrCreateVulkanDeviceKHR", impl->createDevice);
-        if (!getRequirements || !impl->createInstance || !impl->getDevice || !impl->createDevice)
+#if defined(__APPLE__)
+        if (impl->metal)
         {
-            return MakeError("xr::XrSystem::Probe: runtime lacks XR_KHR_vulkan_enable2 entry points");
+            // The spec requires the graphics requirements before the device is created; for Metal
+            // they name the MTLDevice the session must use.
+            PFN_xrGetMetalGraphicsRequirementsKHR getRequirements = nullptr;
+            load("xrGetMetalGraphicsRequirementsKHR", getRequirements);
+            if (!getRequirements)
+            {
+                return MakeError("xr::XrSystem::Probe: runtime lacks XR_KHR_metal_enable entry points");
+            }
+            XrGraphicsRequirementsMetalKHR requirements {XR_TYPE_GRAPHICS_REQUIREMENTS_METAL_KHR};
+            if (XR_FAILED(getRequirements(impl->instance, impl->systemId, &requirements)) || !requirements.metalDevice)
+            {
+                return MakeError("xr::XrSystem::Probe: the runtime named no Metal device");
+            }
+            impl->metalCreateInfo = {VriGraphicsAPI_Metal, requirements.metalDevice};
         }
-
-        // Spec requires querying graphics requirements before device creation.
-        XrGraphicsRequirementsVulkanKHR requirements {XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR};
-        getRequirements(impl->instance, impl->systemId, &requirements);
-
-        impl->gipa = loadVulkanGipa();
-        if (!impl->gipa)
+        else
+#endif
         {
-            return MakeError("xr::XrSystem::Probe: could not load the Vulkan loader");
+            PFN_xrGetVulkanGraphicsRequirements2KHR getRequirements = nullptr;
+            load("xrGetVulkanGraphicsRequirements2KHR", getRequirements);
+            load("xrCreateVulkanInstanceKHR", impl->createInstance);
+            load("xrGetVulkanGraphicsDevice2KHR", impl->getDevice);
+            load("xrCreateVulkanDeviceKHR", impl->createDevice);
+            if (!getRequirements || !impl->createInstance || !impl->getDevice || !impl->createDevice)
+            {
+                return MakeError("xr::XrSystem::Probe: runtime lacks XR_KHR_vulkan_enable2 entry points");
+            }
+
+            // Spec requires querying graphics requirements before device creation.
+            XrGraphicsRequirementsVulkanKHR requirements {XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR};
+            getRequirements(impl->instance, impl->systemId, &requirements);
+
+            impl->gipa = loadVulkanGipa();
+            if (!impl->gipa)
+            {
+                return MakeError("xr::XrSystem::Probe: could not load the Vulkan loader");
+            }
+
+            impl->hooks.api            = VriGraphicsAPI_Vulkan;
+            impl->hooks.createInstance = &Impl::HookCreateInstance;
+            impl->hooks.createDevice   = &Impl::HookCreateDevice;
+            impl->hooks.userData       = impl.get();
         }
 
         // Recommended per-eye extent from the stereo view configuration.
@@ -225,11 +274,6 @@ namespace vrf::xr
             }
         }
 
-        impl->hooks.api            = VriGraphicsAPI_Vulkan;
-        impl->hooks.createInstance = &Impl::HookCreateInstance;
-        impl->hooks.createDevice   = &Impl::HookCreateDevice;
-        impl->hooks.userData       = impl.get();
-
         LogInfo("xr: OpenXR system \"{}\" ({}x{} per eye) on runtime \"{}\" {}",
                 impl->systemName,
                 impl->recommendedEyeExtent.width,
@@ -239,7 +283,18 @@ namespace vrf::xr
         return XrSystem {std::move(impl)};
     }
 
-    const void* XrSystem::VulkanCreateHooks() const { return &m_impl->hooks; }
+    const void* XrSystem::DeviceCreateInfo() const
+    {
+#if defined(__APPLE__)
+        if (m_impl->metal)
+        {
+            return &m_impl->metalCreateInfo;
+        }
+#endif
+        return &m_impl->hooks;
+    }
+    const void* XrSystem::VulkanCreateHooks() const { return m_impl->metal ? nullptr : &m_impl->hooks; }
+    bool        XrSystem::UsesMetal() const { return m_impl->metal; }
 
     Extent2D XrSystem::RecommendedEyeExtent() const { return m_impl->recommendedEyeExtent; }
 

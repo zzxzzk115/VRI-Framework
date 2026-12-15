@@ -4,11 +4,12 @@
  * XR_KHR_vulkan_enable2 requires the XR runtime to interpose Vulkan
  * instance/device creation and to pick the VkPhysicalDevice, so XR
  * compatibility is decided when the VriDevice is created and cannot be
- * retrofitted. The intended startup flow for a runtime-toggleable VR app:
+ * retrofitted. XR_KHR_metal_enable (macOS) likewise names the MTLDevice the
+ * device must use. The intended startup flow for a runtime-toggleable VR app:
  *
  *   auto xrSystem = vrf::xr::XrSystem::Probe();          // cheap; fails cleanly with no runtime/HMD
  *   vrf::RenderDeviceDesc dd;
- *   if (xrSystem) dd.nativeCreateInfo = xrSystem->VulkanCreateHooks();
+ *   if (xrSystem) dd.nativeCreateInfo = xrSystem->DeviceCreateInfo();
  *   auto device = vrf::RenderDevice::Create(dd);         // XR-compatible when probed, plain otherwise
  *   ...later, on the "Enter VR" button: XrSession::Create(*xrSystem, device)
  *
@@ -32,6 +33,10 @@ namespace vrf::xr
     struct XrSystemDesc
     {
         std::string applicationName {"vrf-app"};
+        // Bind a Metal device through XR_KHR_metal_enable instead of a Vulkan device through
+        // XR_KHR_vulkan_enable2. Only on Apple platforms, for a device created with the Metal
+        // backend.
+        bool metal {false};
     };
 
     class XrSystem
@@ -49,10 +54,13 @@ namespace vrf::xr
         // available; callers fall back to SimStereoRig.
         [[nodiscard]] static Expected<XrSystem> Probe(const XrSystemDesc& = {});
 
-        // Feed to RenderDeviceDesc::nativeCreateInfo (a VriVulkanCreateHooks*).
-        // Stable for this object's lifetime; the XrSystem must outlive device
-        // creation.
+        // Feed to RenderDeviceDesc::nativeCreateInfo: a VriVulkanCreateHooks* for Vulkan, a
+        // VriMetalCreateInfo* (the device the runtime requires) for Metal. Stable for this
+        // object's lifetime; the XrSystem must outlive device creation.
+        [[nodiscard]] const void* DeviceCreateInfo() const;
+        // The Vulkan hooks alone; null for a Metal system.
         [[nodiscard]] const void* VulkanCreateHooks() const;
+        [[nodiscard]] bool        UsesMetal() const;
 
         [[nodiscard]] Extent2D RecommendedEyeExtent() const;
 
